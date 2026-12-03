@@ -7,3 +7,4 @@
 - 설정: GitHub Pages + Cloudflare Workers·Durable Objects + Supabase Auth, Vite + TypeScript + Canvas 2D
 - 결과: docs/2026-12-03-f1-race-design.md, .superpowers/brainstorm/149-1796266299/content/
 - 같은 날: 설계 승인, 1단계 구현 계획 docs/2026-12-03-f1-race-plan.md (작업 10개)
+- 같은 날: 1단계 Task 1 — git init(가지 stage1), Vite + TypeScript + vitest 뼈대, 시드 난수(src/sim/rng.ts), 회차 시각(src/sim/schedule.ts). 시험 7개 통과.

@@ -29,14 +29,30 @@
 ```
 f1_race_261203/
 ├── README.md, HISTORY.md, .gitignore
+├── package.json, tsconfig.json, vite.config.ts   화면 빌드(root src/client, base /f1-race/)와 시험 설정
 ├── docs/            설계·계획
 ├── conversations/   대화 요약({날짜}.md), 원문(raw/)
-└── .superpowers/    설계 중 만든 화면 시안 (git 제외)
+├── logs/            실행 로그, 화면 확인 사진 (git 제외)
+├── .superpowers/    설계 시안, 작업 기록 (git 제외)
+└── src/
+    ├── sim/         순수 경기 모듈 (Workers·브라우저·Node 공용, Math.random 금지)
+    │   ├── rng.ts        시드 난수 (mulberry32, fork 로 갈래)
+    │   └── schedule.ts   회차 번호·시각 (회차 0 = 2026-11-30 00:00 KST, 10분 회차)
+    ├── shared/      서버 ↔ 화면 메시지
+    ├── server/      Cloudflare Worker·Durable Object
+    ├── client/      화면
+    └── tools/       측정·확인 스크립트
 ```
 
 ## 실행
 
-아직 없음.
+Node 24, npm.
+
+```
+npm install
+npm test            시험 (vitest)
+npm run typecheck   타입 검사
+```
 
 ## 경로
 
