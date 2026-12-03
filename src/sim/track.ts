@@ -93,7 +93,6 @@ function attempt(rng: Rng): Track | null {
   const dense: P[] = [];
   for (let i = 0; i < n; i++)
     for (let s = 0; s < 24; s++) dense.push(catmull(ctrl[(i - 1 + n) % n], ctrl[i], ctrl[(i + 1) % n], ctrl[(i + 2) % n], s / 24));
-  if (selfIntersects(dense)) return null;
   const points = fit(resample(dense, N_POINTS));
   if (selfIntersects(points)) return null;
   const straight = straightness(points);

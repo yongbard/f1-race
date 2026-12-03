@@ -30,15 +30,15 @@ export interface PaceCtx {
   boost: number[];
 }
 
-const BASE_SEG = 3.2;
+const BASE_SEG = 2.8;
 
 // 구간 한 칸 기준 시간(초). race.ts 와 예선이 같이 쓴다.
 export function paceOf(car: number, c: PaceCtx): number {
   const d = DRIVERS[car], t = TEAMS[d.team];
-  const carf = 0.12 * (t.power - 0.8) * c.straight + 0.12 * (t.grip - 0.8) * (1 - c.straight);
-  const drv = 0.1 * (d.pace - 0.85);
+  const carf = 0.07 * (t.power - 0.8) * c.straight + 0.07 * (t.grip - 0.8) * (1 - c.straight);
+  const drv = 0.06 * (d.pace - 0.85);
   let time = BASE_SEG * (1 - carf - drv - c.boost[d.team]);
-  time *= 1 + c.wetness * (0.15 + 0.1 * (1 - d.wet));
+  time *= 1 + c.wetness * (0.08 + 0.06 * (1 - d.wet));
   const care = 1.3 - d.tyre;
   if (c.tyre === 'S') time += -0.05 + 0.012 * care * c.tyreAge + c.wetness * 0.9;
   else if (c.tyre === 'H') time += 0.05 + 0.004 * care * c.tyreAge + c.wetness * 0.9;
@@ -49,7 +49,7 @@ export function paceOf(car: number, c: PaceCtx): number {
 const CHANGE: Record<Weather, [number, number]> = { sun: [0.05, 0.2], cloud: [0.25, 0.6], rain: [0.3, 0.7] };
 
 export function sampleSecret(weather: Weather, rng: Rng): RoundSecret {
-  const condition = DRIVERS.map(() => rng.normal() * 0.25);
+  const condition = DRIVERS.map(() => rng.normal() * 0.4);
   const [lo, hi] = CHANGE[weather];
   const changeChance = lo + rng.next() * (hi - lo);
   const plan = TEAMS.map(() => {
