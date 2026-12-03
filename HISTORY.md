@@ -14,3 +14,4 @@
 - 같은 날: Task 5 — 타임라인 자르기·합치기(src/sim/slice.ts), 메시지(src/shared/protocol.ts), 회차 진행 규칙(src/server/cycle.ts), sync 답(src/server/view.ts). 경기 기록의 젖은 정도는 5초 간격 점. 시험 47개.
 - 같은 날: Task 6 — Durable Object 패독(src/server/paddock.ts)과 Worker(src/server/worker.ts), wrangler 4.170. 로컬 wrangler dev 에서 smoke 확인: 회차 514 경기 계산, 이어 받기 맞음, 다음 회차 배당 약 50초 만에 채워짐, 오류 없음. 알람이 빠질 때를 대비해 10분 cron 으로 패독을 깨움.
 - 같은 날: Task 7 — 화면 쪽 서버 시각 맞추기(src/client/clock.ts), 재생(src/client/playback.ts), 웹소켓 연결(src/client/net.ts). 시험 59개.
+- 같은 날: Task 8 — 도트 중계 화면(옆 중계 + 미니맵, 📷 로 뒤에서 따라가기, 순위표). 로컬 서버 + vite 로 420×860 창에서 확인: 차가 움직이고 순위·차이가 바뀜, 따라가기 전환·복귀, 새로고침해도 같은 장면에서 이어짐, 콘솔 오류 없음. 사진 logs/2026-12-03-task8-*.jpg

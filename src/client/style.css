@@ -1,0 +1,52 @@
+:root {
+  --bg: #0d0d10;
+  --bar: #16161c;
+  --line: #1c1c22;
+  --text: #eeeeee;
+  --dim: #8a8a94;
+  --accent: #e10600;
+  --mine: #ffd166;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #050507; color: var(--text); }
+body {
+  font-family: 'Galmuri11', 'Galmuri9', monospace;
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  -webkit-text-size-adjust: 100%;
+}
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+
+.app { width: 100%; max-width: 480px; background: var(--bg); min-height: 100dvh; display: flex; flex-direction: column; }
+.top {
+  display: flex; justify-content: space-between; gap: 8px;
+  padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+  font-size: 12px; background: var(--bar);
+}
+.stage { position: relative; }
+canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+#main { width: 100%; aspect-ratio: 200 / 120; background: #000; }
+#mini { position: absolute; right: 6px; top: 6px; width: 25%; border: 2px solid #000; box-shadow: 0 0 0 1px #777; }
+.camtag { position: absolute; left: 6px; bottom: 6px; font-size: 10px; background: rgba(0, 0, 0, 0.6); padding: 2px 6px; }
+
+.tabs { display: flex; font-size: 12px; }
+.tabs button { flex: 1; padding: 10px 0; background: var(--bar); border-top: 2px solid var(--bar); }
+.tabs button.on { background: var(--bg); border-top-color: var(--accent); }
+
+.rows { font-size: 12px; overflow-y: auto; flex: 1; }
+.row { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.row.out { opacity: 0.45; }
+.row .pos { width: 26px; color: var(--dim); }
+.row .bar { width: 4px; height: 18px; }
+.row .name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .team { color: var(--dim); font-size: 10px; }
+.row .pit { color: #111; background: var(--mine); font-size: 9px; padding: 0 3px; }
+.row .tyre { width: 18px; height: 18px; border-radius: 50%; border: 3px solid; font-size: 8px; line-height: 12px; text-align: center; }
+.row .gap { width: 62px; text-align: right; color: #bbb; }
+.row .cam { padding: 4px 6px; background: #26262e; border-radius: 3px; }
+.row .cam.on { background: var(--accent); }
+
+.panel { padding: 12px; font-size: 12px; flex: 1; overflow-y: auto; }
+.emoji, .row .cam { font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
