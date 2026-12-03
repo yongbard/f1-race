@@ -16,3 +16,4 @@
 - 같은 날: Task 7 — 화면 쪽 서버 시각 맞추기(src/client/clock.ts), 재생(src/client/playback.ts), 웹소켓 연결(src/client/net.ts). 시험 59개.
 - 같은 날: Task 8 — 도트 중계 화면(옆 중계 + 미니맵, 📷 로 뒤에서 따라가기, 순위표). 로컬 서버 + vite 로 420×860 창에서 확인: 차가 움직이고 순위·차이가 바뀜, 따라가기 전환·복귀, 새로고침해도 같은 장면에서 이어짐, 콘솔 오류 없음. 사진 logs/2026-12-03-task8-*.jpg
 - 같은 날: Task 9 — 베팅 탭(다음 경기 코스·성격·날씨·예선·배당, 베팅 단추는 꺼 둠), 시상대와 다음 코스 소개. 로컬에서 R#515 7:00 에 시상대(RUS 1위)·최종 순위·다음 코스 미니맵, 10:00 에 R#516 중계로 넘어감 확인. 사진 logs/2026-12-03-task9-*.jpg
+- 같은 날: 사용자 승인으로 공개 레포 yongbard/f1-race 만들고 main push, Pages(Actions) 켬. Actions 성공, https://yongbard.github.io/f1-race/ 200. 서버(Cloudflare)는 아직 배포 전이라 화면은 '연결 중…'.

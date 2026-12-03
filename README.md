@@ -82,4 +82,6 @@ npm run build       화면 빌드 → dist/
 ## 경로
 
 - 로컬: C:\Users\USER\Desktop\yongbeom\f1_race_261203
-- 배포(예정): GitHub Pages(화면) + Cloudflare Workers·Durable Objects(게임 서버) + Supabase Auth(로그인)
+- 화면: https://yongbard.github.io/f1-race/ (레포 yongbard/f1-race, main push 때 Actions 가 시험·빌드·배포, 레포 변수 VITE_SERVER_URL)
+- 서버: Cloudflare Workers·Durable Objects (아직 배포 전)
+- 로그인: Supabase Auth (2단계)
