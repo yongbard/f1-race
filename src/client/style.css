@@ -50,3 +50,17 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
 
 .panel { padding: 12px; font-size: 12px; flex: 1; overflow-y: auto; }
 .emoji, .row .cam { font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+
+/* 베팅 탭 */
+.panel .dim { color: var(--dim); padding: 8px 0; }
+.panel h3 { font-size: 12px; font-weight: normal; color: var(--dim); margin: 14px 0 6px; }
+.next-head { display: flex; gap: 12px; align-items: center; }
+.next-head canvas { width: 120px; border: 2px solid #000; box-shadow: 0 0 0 1px #777; }
+.next-head b { font-weight: normal; font-size: 14px; }
+.next-head p { margin-top: 4px; }
+#next-left { color: var(--mine); }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 8px; font-size: 11px; }
+.panel .row { padding: 6px 0; }
+.panel .row.head { color: var(--dim); font-size: 10px; }
+.panel .odd { width: 52px; text-align: right; }
+.bet-btn { display: block; width: 100%; margin: 16px 0 8px; padding: 12px; background: #26262e; color: var(--dim); border-radius: 4px; }

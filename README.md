@@ -57,8 +57,8 @@ f1_race_261203/
     │   ├── playback.ts   t 초의 차 상태(거리, 순위, 선두와 차, 타이어, 피트)
     │   ├── net.ts        웹소켓: 5초마다 sync, 이어 붙이기, 다시 붙기
     │   ├── index.html, main.ts, style.css   화면 (서버 시각보다 6초 늦게, 30fps)
-    │   ├── draw/         sprites.ts(도트 차), side.ts(옆 중계), minimap.ts(미니맵), chase.ts(뒤에서 따라가기)
-    │   ├── ui/board.ts   순위표 (📷 로 따라가기)
+    │   ├── draw/         sprites.ts(도트 차), side.ts(옆 중계), minimap.ts(미니맵), chase.ts(뒤에서 따라가기), podium.ts(시상대)
+    │   ├── ui/           board.ts(순위표, 📷), next.ts(베팅 탭: 다음 경기·배당), tabs.ts(순위/베팅)
     └── tools/
         ├── bench.ts      한 알람 일의 CPU 측정 (npm run bench)
         └── smoke.ts      서버 확인: sync 두 번 (npm run smoke [-- 주소])
