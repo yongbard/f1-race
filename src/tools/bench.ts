@@ -31,3 +31,29 @@ for (let i = 0; i < ROUNDS + WARM; i++) {
 console.log(`makeRound          ${stat(prep)}`);
 console.log(`runRace+stringify  ${stat(race)}`);
 for (const n of [2, 4, 8, 16]) console.log(`oddsChunk(${String(n).padStart(2)})      ${stat(chunks[n])}`);
+
+// 장부: 베팅 1000개(50명 × 20개) 중 한 알람 몫(SETTLE_CHUNK) 정산, 200명 시즌 마감. node:sqlite 메모리 DB.
+const { DatabaseSync } = process.getBuiltinModule('node:sqlite') as typeof import('node:sqlite');
+const { migrate } = await import('../server/schema');
+const { toDb } = await import('../server/testdb');
+const L = await import('../server/ledger');
+const { roundStart } = await import('../sim/schedule');
+const settle: number[] = [], close: number[] = [];
+for (let i = 0; i < 100 + 20; i++) {
+  const raw = new DatabaseSync(':memory:');
+  const db = toDb(raw);
+  migrate(db, roundStart(600));
+  const r = makeRound(i, i + 1, i + 2, zero);
+  const tl = runRace(r.pub, r.secret, i, zero);
+  raw.prepare("INSERT INTO rounds(round, status, pub, secret, pub_seed, timeline) VALUES (601, 'raced', '{}', '{}', 0, ?)").run(JSON.stringify(tl));
+  const ins = raw.prepare("INSERT INTO bets(uid, round, kind, car, other, stake, odds, at) VALUES (?, 601, 'win', ?, NULL, 10, 3.5, 0)");
+  for (let u = 0; u < 200; u++) L.ensurePlayer(db, 'u' + u, 'name' + u, u);
+  for (let k = 0; k < 1000; k++) ins.run('u' + (k % 50), k % 22);
+  raw.exec("INSERT INTO standings SELECT 0, 'd', value, value * 3, 1 FROM json_each('[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21]')");
+  const text = raw.prepare('SELECT timeline FROM rounds WHERE round = 601').get() as { timeline: string };
+  const [ts] = time(() => L.settleRound(db, 601, JSON.parse(text.timeline)));
+  const [tc] = time(() => L.closeSeason(db, 0));
+  if (i >= 20) { settle.push(ts); close.push(tc); }
+}
+console.log(`settle ${L.SETTLE_CHUNK} of 1000  ${stat(settle)}`);
+console.log(`closeSeason 200    ${stat(close)}`);

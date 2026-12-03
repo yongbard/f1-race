@@ -55,6 +55,7 @@ f1_race_261203/
     │   ├── cycle.ts      다음에 할 일 정하기 (준비 → 배당 → 출발 때 경기 → 7분 15초 정산, 정시 지급, 시즌 마감, 늦게 깨면 따라잡기)
     │   ├── schema.ts     SQLite 표·색인·쿼리와 표 버전 올리기(v2: players, bets, standings, fame, meta)
     │   ├── testdb.ts     시험 도구: node:sqlite 를 서버 Db 모양으로
+    │   ├── ledger.ts     장부: 돈이 움직이는 SQL 전부(베팅, 150개씩 나눈 정산, 매시간 지급, 시즌 마감·명예의 전당)와 화면용 조회
     │   ├── view.ts       sync 에 줄 답 (경과 시각까지만)
     │   ├── paddock.ts    Durable Object "패독": 알람 한 번에 일 하나, SQLite rounds 표, 웹소켓
     │   ├── worker.ts     Worker 입구 (/ws, /health, 10분 cron)
@@ -79,7 +80,7 @@ Node 24, npm.
 npm install
 npm test            시험 (vitest)
 npm run typecheck   타입 검사
-npm run bench       CPU 측정 (한 알람 일, 목표 p99 4ms 이하)
+npm run bench       CPU 측정 (한 알람 일: 회차 준비, 경기, 배당 묶음, 정산 한 몫, 시즌 마감 — 목표 p99 4ms 이하)
 npm run dev:server  로컬 서버 (wrangler dev, http://127.0.0.1:8787)
 npm run smoke       로컬 서버 확인
 npm run dev         화면 (http://localhost:5173/f1-race/), 서버 주소는 .env.local 의 VITE_SERVER_URL (없으면 ws://127.0.0.1:8787/ws)

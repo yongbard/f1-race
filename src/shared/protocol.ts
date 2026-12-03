@@ -2,6 +2,7 @@
 import type { RoundPublic } from '../sim/round';
 import type { Odds } from '../sim/odds';
 import type { TimelineSlice } from '../sim/slice';
+import type { BetKind } from './economy';
 
 export const DELAY_MS = 12000; // 화면은 서버 시각보다 이만큼 늦게 그린다 (동기화 간격 + 구간 하나 + 왕복 여유)
 export const SYNC_MS = 3000; // 동기화 간격 (웹소켓 메시지 20개 = 요청 1번)
@@ -21,3 +22,24 @@ export interface RoundView {
 }
 
 export type ServerMsg = { t: 'state'; now: number; cur: RoundView; next: RoundView | null };
+
+// 화면에 보내는 돈·베팅 모양 (서버 ledger.ts 가 만든다)
+export interface BetView {
+  id: number;
+  round: number;
+  kind: BetKind;
+  car: number;
+  other: number | null;
+  stake: number;
+  odds: number;
+  payout: number | null; // 정산 전 null
+}
+export interface Me { name: string; money: number; bets: BetView[] }
+export interface Standing { id: number; pts: number; wins: number }
+export interface SeasonInfo {
+  season: number;
+  players: { name: string; money: number; trophies: number[] /* 1·2·3위 횟수 */ }[];
+  drivers: Standing[];
+  teams: Standing[];
+}
+export interface FameRow { season: number; kind: 'money' | 'driver' | 'team'; rank: number; who: string; value: number }

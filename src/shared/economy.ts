@@ -64,12 +64,17 @@ export function checkBet(b: BetInput, c: BetCtx): BetError | null {
 
 export interface Result { finish: number[]; retires: { car: number }[] }
 
+const rankMemo = new WeakMap<Result, number[]>(); // 정산 때 베팅마다 다시 세지 않게
+
 /** 리타이어를 뺀 순위 (0 부터), 리타이어는 -1 */
 function ranks(r: Result): number[] {
+  const hit = rankMemo.get(r);
+  if (hit) return hit;
   const out = new Set(r.retires.map((x) => x.car));
   const rank = new Array(N).fill(-1);
   let k = 0;
   for (const car of r.finish) if (!out.has(car)) rank[car] = k++;
+  rankMemo.set(r, rank);
   return rank;
 }
 
