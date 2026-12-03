@@ -71,8 +71,8 @@ export function makeRound(round: number, pubSeed: number, secretSeed: number, bo
   const times = DRIVERS.map((_, car) => {
     let t = 0;
     for (const straight of track.straight)
-      t += paceOf(car, { straight, wetness, tyre, tyreAge: 0, condition: secret.condition[car], boost });
-    return t + q.normal() * 0.15;
+      t += paceOf(car, { straight, wetness, tyre, tyreAge: 0, condition: 0, boost });
+    return t + q.normal() * 0.35; // 예선은 숨은 컨디션과 무관 (배당 미리 돌리기와 맞추려고)
   });
   const grid = DRIVERS.map((_, i) => i).sort((a, b) => times[a] - times[b]);
   return { pub: { round, track, weather, grid, laps: LAPS }, secret };

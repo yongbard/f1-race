@@ -41,11 +41,13 @@ f1_race_261203/
     │   ├── grid.ts       2026 팀 11개·드라이버 22명과 능력치(대략)
     │   ├── track.ts      코스 생성 (닫힌 곡선 64점, 구간 8개의 직선 정도)
     │   ├── round.ts      회차 준비: 날씨, 숨은 값, 예선, 구간 시간 계산(paceOf)
-    │   └── race.ts       경기 시뮬레이션 → 타임라인 (타이어, 피트, 비, 리타이어, 세이프티카)
+    │   ├── race.ts       경기 시뮬레이션 → 타임라인 (타이어, 피트, 비, 리타이어, 세이프티카)
+    │   └── odds.ts       배당: 숨은 값을 새로 뽑아 400번 미리 돌림, 집 몫 10%, 한 알람에 4번
     ├── shared/      서버 ↔ 화면 메시지
     ├── server/      Cloudflare Worker·Durable Object
     ├── client/      화면
-    └── tools/       측정·확인 스크립트
+    └── tools/
+        └── bench.ts      한 알람 일의 CPU 측정 (npm run bench)
 ```
 
 ## 실행
@@ -56,6 +58,7 @@ Node 24, npm.
 npm install
 npm test            시험 (vitest)
 npm run typecheck   타입 검사
+npm run bench       CPU 측정 (한 알람 일, 목표 p99 4ms 이하)
 ```
 
 ## 경로

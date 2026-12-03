@@ -33,6 +33,12 @@ const LAP_EST = 25; // 날씨 변화·세이프티카 길이 계산용 바퀴 �
 const HOLD = 0.3; // 추월 실패 때 앞차와의 간격
 const SC_GAP = 0.4;
 
+function wetness(x: number, w0: number, tc: number, w1: number, ramp: number): number {
+  if (tc < 0 || x <= tc) return w0;
+  if (x >= tc + ramp) return w1;
+  return w0 + ((w1 - w0) * (x - tc)) / ramp;
+}
+
 export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number, boost: number[], tuning: Partial<Tuning> = {}): Timeline {
   const tu = { ...DEFAULT_TUNING, ...tuning };
   const rng = makeRng(raceSeed);
@@ -63,12 +69,7 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
   const changes = rng.next() < secret.changeChance;
   const changeLap = rng.int(3, 11);
   let tc = -1, w1 = w0, ramp = 0;
-  const wetAt = (x: number) => {
-    if (tc < 0 || x <= tc) return w0;
-    if (x >= tc + ramp) return w1;
-    return w0 + ((w1 - w0) * (x - tc)) / ramp;
-  };
-  const scAt = (x: number) => sc.some((s) => x >= s.from && x < s.to);
+  let scFrom = -1, scTo = -1; // 세이프티카는 한 번에 하나
   const ctx = { straight: 0, wetness: 0, tyre: 'S' as Tyre, tyreAge: 0, condition: 0, boost };
 
   for (;;) {
@@ -89,7 +90,7 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
         ramp = (w0 > 0 ? 4 : 2) * LAP_EST;
         wet.push({ t: tc, wetness: w0 }, { t: tc + ramp, wetness: w1 });
       }
-      const w = wetAt(now);
+      const w = wetness(now, w0, tc, w1, ramp);
       const lapsLeft = pub.laps - lap;
       let want: Tyre | null = null;
       if (w > 0.5 && tyre[c] !== 'W') want = 'W';
@@ -113,13 +114,13 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
     }
 
     ctx.straight = pub.track.straight[k];
-    ctx.wetness = wetAt(now);
+    ctx.wetness = wetness(now, w0, tc, w1, ramp);
     ctx.tyre = tyre[c];
     ctx.tyreAge = age[c];
     ctx.condition = secret.condition[c];
     let seg = paceOf(c, ctx) + rng.normal() * NOISE;
     if (b[c] === 0) seg *= 1 + slot[c] * GRID_GAP * S;
-    const underSc = scAt(now);
+    const underSc = now >= scFrom && now < scTo;
     if (underSc) seg = SC_SEG;
     seg += extra;
 
@@ -130,9 +131,10 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
       const crash = rng.next() < 0.6;
       retires.push({ car: c, t: rt, reason: crash ? 'crash' : 'failure' });
       out[c] = 1;
-      if (crash && !scAt(rt) && rng.next() < tu.scChance) {
-        const lapEnd = rt + LAP_EST * 1.5;
-        if (rt < RACE_SECONDS) sc.push({ from: rt, to: Math.min(RACE_SECONDS, lapEnd) });
+      if (crash && !(rt >= scFrom && rt < scTo) && rng.next() < tu.scChance && rt < RACE_SECONDS) {
+        scFrom = rt;
+        scTo = Math.min(RACE_SECONDS, rt + LAP_EST * 1.5);
+        sc.push({ from: scFrom, to: scTo });
       }
       continue;
     }
@@ -150,6 +152,7 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
     }
     if (arrive > RACE_SECONDS) { done[c] = 1; continue; } // 420초에 멈춘다
     if (arrive <= now) arrive = now + 0.01;
+    arrive = Math.round(arrive * 1000) / 1000; // 저장 크기를 줄이려고 1/1000초
     t[c] = arrive;
     b[c] = nb;
     cross[c].push(arrive);
