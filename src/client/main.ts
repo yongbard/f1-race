@@ -11,12 +11,14 @@ import { drawPodium } from './draw/podium';
 import { renderBoard } from './ui/board';
 import { initTabs, type Tab } from './ui/tabs';
 import { renderNext, courseText, countdown, WEATHER } from './ui/next';
+import { makeAuth } from './auth';
+import { openLogin, loginOnStart } from './ui/login';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const main = $<HTMLCanvasElement>('main').getContext('2d')!;
 const mini = $<HTMLCanvasElement>('mini').getContext('2d')!;
 const hudLeft = $('hud-left'), hudRight = $('hud-right'), camtag = $('camtag'), camicon = $('camicon');
-const board = $('board'), bet = $('bet');
+const board = $('board'), bet = $('bet'), moneyBtn = $<HTMLButtonElement>('money');
 
 const url = import.meta.env.VITE_SERVER_URL ?? 'ws://127.0.0.1:8787/ws';
 let state: State | null = null;
@@ -25,10 +27,29 @@ let cam: number | null = null;
 let tab: Tab = 'board';
 let frame = 0;
 
+const auth = makeAuth();
 const net = new Net(url, (s) => {
   if (state && s.cur.round !== state.cur.round) prev = state.cur;
   state = s;
+  renderMoney();
+}, () => auth?.token() ?? Promise.resolve(null));
+auth?.onChange(() => {
+  net.reauth();
+  renderMoney();
 });
+if (auth) void loginOnStart(auth);
+
+// 머리줄 오른쪽: 로그인했으면 내 돈, 아니면 [로그인] (로그인 서버가 없으면 숨김)
+function renderMoney() {
+  const me = state?.me;
+  moneyBtn.hidden = !auth;
+  moneyBtn.textContent = me ? `💰${me.money.toLocaleString('ko-KR')}` : auth?.name() ? '💰…' : '로그인';
+  moneyBtn.classList.toggle('in', !!me);
+}
+moneyBtn.onclick = () => {
+  if (auth && !state?.me && !auth.name()) openLogin(auth);
+};
+renderMoney();
 
 initTabs($('tabs'), (t) => {
   tab = t;
@@ -63,7 +84,7 @@ function tick() {
   const next = nextOf(ph.round);
   if (tab === 'bet' && frame % 30 === 1) renderNext(bet, next, net.serverNow());
   if (!r?.pub || !r.race) {
-    hudLeft.textContent = net.connected ? '경기 준비 중…' : '연결 중…';
+    hudLeft.textContent = net.full ? '자리가 꽉 찼어요 · 잠시 뒤 다시 연결' : net.connected ? '경기 준비 중…' : '연결 중…';
     hudRight.textContent = '';
     return;
   }

@@ -66,10 +66,11 @@ f1_race_261203/
     ├── client/      화면
     │   ├── clock.ts      서버 시각 맞추기
     │   ├── playback.ts   t 초의 차 상태(거리, 순위, 선두와 차, 타이어, 피트)
-    │   ├── net.ts        웹소켓: 3초마다 sync, 이어 붙이기, 답이 11초 없으면 다시 붙기
+    │   ├── net.ts        웹소켓: 3초마다 sync, 이어 붙이기, 답이 7초 없으면 다시 붙기, 열리면 auth, request(답 8초 기다림), 꽉 참(4000)이면 60초 뒤
+    │   ├── auth.ts       로그인(Supabase Auth, 아이디 → 가짜 이메일), 개발 중 ?dev={아이디} 는 로컬 dev 토큰(?dev= 는 로그아웃 상태)
     │   ├── index.html, main.ts, style.css   화면 (서버 시각보다 12초 늦게, 30fps)
     │   ├── draw/         sprites.ts(도트 차), side.ts(옆 중계), minimap.ts(미니맵), chase.ts(뒤에서 따라가기), podium.ts(시상대)
-    │   ├── ui/           board.ts(순위표, 📷), next.ts(베팅 탭: 다음 경기·배당), tabs.ts(순위/베팅)
+    │   ├── ui/           board.ts(순위표, 📷), next.ts(베팅 탭: 다음 경기·배당), tabs.ts(순위/베팅), login.ts(로그인·가입·구경만 창)
     └── tools/
         ├── bench.ts      한 알람 일의 CPU 측정 (npm run bench)
         └── smoke.ts      서버 확인: 이어 받기, 토큰을 주면 로그인·걸기·내 돈·시즌 순위 (npm run smoke [-- 주소 [토큰]])
@@ -86,7 +87,8 @@ npm run typecheck   타입 검사
 npm run bench       CPU 측정 (한 알람 일: 회차 준비, 경기, 배당 묶음, 정산 한 몫, 시즌 마감 — 목표 p99 4ms 이하)
 npm run dev:server  로컬 서버 (wrangler dev, http://127.0.0.1:8787)
 npm run smoke -- ws://127.0.0.1:8787/ws dev:tester1   로컬 서버 확인 (.dev.vars 에 DEV_AUTH=1, git 제외)
-npm run dev         화면 (http://localhost:5173/f1-race/), 서버 주소는 .env.local 의 VITE_SERVER_URL (없으면 ws://127.0.0.1:8787/ws)
+npm run dev         화면 (http://localhost:5173/f1-race/), 서버 주소는 .env.local 의 VITE_SERVER_URL (없으면 ws://127.0.0.1:8787/ws).
+                    로그인은 VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (없으면 구경만). 로컬 시험은 주소 뒤에 ?dev=tester1
 npm run build       화면 빌드 → dist/
 ```
 

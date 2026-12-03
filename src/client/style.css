@@ -64,3 +64,26 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
 .panel .row.head { color: var(--dim); font-size: 10px; }
 .panel .odd { width: 52px; text-align: right; }
 .bet-btn { display: block; width: 100%; margin: 16px 0 8px; padding: 12px; background: #26262e; color: var(--dim); border-radius: 4px; }
+
+/* 머리줄의 돈·로그인 */
+.top-right { display: flex; gap: 8px; align-items: center; }
+.money { padding: 2px 8px; background: #26262e; border-radius: 3px; font-family: inherit; }
+.money.in { background: none; color: var(--mine); padding: 0; }
+
+/* 아래에서 올라오는 창 (로그인, 베팅) */
+.sheet {
+  margin: auto auto 0; width: 100%; max-width: 480px; border: 0; padding: 0;
+  background: var(--bar); color: var(--text); font-family: 'Galmuri11', 'Galmuri9', monospace;
+}
+.sheet::backdrop { background: rgba(0, 0, 0, 0.6); }
+.sheet-body { padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); font-size: 12px; }
+.sheet h2 { font-size: 14px; font-weight: normal; margin-bottom: 12px; }
+.sheet form { display: flex; flex-direction: column; gap: 8px; }
+.line-input { font: inherit; font-size: 16px; padding: 10px; background: var(--bg); color: var(--text); border: 1px solid #333; border-radius: 3px; }
+.line-input[hidden] { display: none; }
+.sheet-msg { min-height: 1.4em; color: var(--mine); }
+.sheet-actions { display: flex; gap: 8px; }
+.sheet-actions > * { flex: 1; }
+.ink-btn { padding: 12px; background: var(--accent); border-radius: 4px; }
+.ink-btn:disabled { opacity: 0.5; }
+.plain-btn { padding: 12px; background: #26262e; border-radius: 4px; }
