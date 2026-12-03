@@ -8,7 +8,11 @@ import { randomSeed } from '../sim/rng';
 import { makeRound, type RoundPublic, type RoundSecret } from '../sim/round';
 import { runRace } from '../sim/race';
 import { newAcc, oddsChunk, finalizeOdds, ODDS_CHUNK, ODDS_RUNS, type OddsAcc } from '../sim/odds';
-import type { ClientMsg } from '../shared/protocol';
+import type { Me, Reply } from '../shared/protocol';
+import { seasonOf } from '../shared/economy';
+import { parse } from './parse';
+import { checkToken } from './auth';
+import { pickEvict, betGate, MAX_SOCKETS, FULL_CODE, type Att } from './sockets';
 import { migrate, type Db } from './schema';
 import * as L from './ledger';
 import type { Timeline } from '../sim/race';
@@ -21,6 +25,7 @@ export class Paddock extends DurableObject<Env> {
   private sql: SqlStorage;
   private db: Db;
   private cache = new Map<number, RoundRow>();
+  private meCache = new Map<string, { round: number; me: Me }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -45,6 +50,7 @@ export class Paddock extends DurableObject<Env> {
 
   private run(a: Action, now: number): void {
     // 돈이 움직이는 일은 한 트랜잭션으로
+    if (a.kind === 'grant' || a.kind === 'close' || a.kind === 'settle') this.meCache.clear(); // 돈이 바뀐다
     if (a.kind === 'grant') return this.ctx.storage.transactionSync(() => L.grantTo(this.db, a.hour));
     if (a.kind === 'close') return this.ctx.storage.transactionSync(() => L.closeSeason(this.db, a.season));
     this.cache.delete(a.round);
@@ -96,13 +102,63 @@ export class Paddock extends DurableObject<Env> {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
+    pair[1].serializeAttachment({ uid: null, name: null, exp: 0, at: Date.now() } satisfies Att);
+    // 동시 접속 상한: 가장 오래된 비회원부터 닫는다
+    const all = this.ctx.getWebSockets();
+    const evict = pickEvict(all.map((w) => ({ guest: !att(w).uid, at: att(w).at })), MAX_SOCKETS);
+    if (evict !== null) all[evict].close(FULL_CODE, 'full');
     return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  /** 내 돈과 지금 회차부터의 내 베팅. 하루 읽기 한도 때문에 돈이 바뀔 때까지 메모리에 둔다 */
+  private me(a: Att, now: number): Me | null {
+    if (!a.uid || a.exp <= now) return null;
+    const cur = roundAt(now);
+    const hit = this.meCache.get(a.uid);
+    if (hit && hit.round === cur) return hit.me;
+    const me = L.meView(this.db, a.uid, cur);
+    if (me) this.meCache.set(a.uid, { round: cur, me });
+    return me;
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const msg = parse(message);
     if (!msg) return;
-    ws.send(JSON.stringify(buildState(Date.now(), (n) => this.row(n), msg)));
+    const now = Date.now();
+    const a = att(ws);
+    if (msg.t === 'sync') {
+      ws.send(JSON.stringify(buildState(now, (n) => this.row(n), msg, this.me(a, now))));
+      return;
+    }
+    const reply = (r: Omit<Reply, 't' | 'id'>) => ws.send(JSON.stringify({ t: 'reply', id: msg.id, ...r } satisfies Reply));
+    if (msg.t === 'auth') {
+      if (!msg.token) {
+        ws.serializeAttachment({ ...a, uid: null, name: null, exp: 0 } satisfies Att);
+        return reply({ ok: true });
+      }
+      const who = await checkToken(msg.token, now, {
+        url: this.env.SUPABASE_URL, key: this.env.SUPABASE_ANON_KEY, fetch: (u, i) => fetch(u, i), devAuth: this.env.DEV_AUTH === '1',
+      });
+      if (!who) return reply({ ok: false, code: 'auth' });
+      L.ensurePlayer(this.db, who.uid, who.name, now);
+      this.meCache.delete(who.uid);
+      ws.serializeAttachment({ ...att(ws), uid: who.uid, name: who.name, exp: who.exp } satisfies Att);
+      return reply({ ok: true, data: { name: who.name } });
+    }
+    if (msg.t === 'bet') {
+      const gate = betGate(a, now);
+      if (gate) return reply({ ok: false, code: gate });
+      const row = this.row(msg.bet.round);
+      const odds = row?.status === 'ready' ? row.odds : null;
+      const err = this.ctx.storage.transactionSync(() => L.placeBet(this.db, a.uid!, msg.bet, now, odds));
+      this.meCache.delete(a.uid!);
+      return reply(err ? { ok: false, code: err } : { ok: true });
+    }
+    if (msg.what === 'history') {
+      if (!a.uid) return reply({ ok: false, code: 'login' });
+      return reply({ ok: true, data: L.history(this.db, a.uid) });
+    }
+    reply({ ok: true, data: msg.what === 'fame' ? L.fameList(this.db) : L.seasonInfo(this.db, seasonOf(roundAt(now))) });
   }
 
   async webSocketClose(ws: WebSocket, code: number): Promise<void> {
@@ -110,14 +166,4 @@ export class Paddock extends DurableObject<Env> {
   }
 }
 
-function parse(message: string | ArrayBuffer): ClientMsg | null {
-  if (typeof message !== 'string' || message.length > 200) return null;
-  try {
-    const m = JSON.parse(message);
-    if (m?.t !== 'sync' || typeof m.have !== 'number' || !Number.isFinite(m.have) || !Array.isArray(m.known)) return null;
-    const known = m.known.filter((x: unknown) => Number.isInteger(x)).slice(0, 4) as number[];
-    return { t: 'sync', have: m.have, known };
-  } catch {
-    return null;
-  }
-}
+const att = (ws: WebSocket) => ws.deserializeAttachment() as Att;

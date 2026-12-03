@@ -2,16 +2,26 @@
 import type { RoundPublic } from '../sim/round';
 import type { Odds } from '../sim/odds';
 import type { TimelineSlice } from '../sim/slice';
-import type { BetKind } from './economy';
+import type { BetError, BetInput, BetKind } from './economy';
 
 export const DELAY_MS = 12000; // 화면은 서버 시각보다 이만큼 늦게 그린다 (동기화 간격 + 구간 하나 + 왕복 여유)
 export const SYNC_MS = 3000; // 동기화 간격 (웹소켓 메시지 20개 = 요청 1번)
 
-export type ClientMsg = {
-  t: 'sync';
-  have: number; // 지금 회차에서 받은 upTo, 없으면 -1
-  known: number[]; // pub 와 배당(null 아님)을 다 가진 회차
-};
+export type InfoWhat = 'season' | 'fame' | 'history';
+
+export type ClientMsg =
+  | {
+      t: 'sync';
+      have: number; // 지금 회차에서 받은 upTo, 없으면 -1
+      known: number[]; // pub 와 배당(null 아님)을 다 가진 회차
+    }
+  | { t: 'auth'; id: number; token: string } // token '' 이면 로그아웃(비회원으로)
+  | { t: 'bet'; id: number; bet: BetInput }
+  | { t: 'info'; id: number; what: InfoWhat };
+
+/** 답을 기다리는 메시지 (화면은 id 를 빼고 보낸다) */
+export type Request = Exclude<ClientMsg, { t: 'sync' }>;
+export type SyncMsg = Extract<ClientMsg, { t: 'sync' }>;
 
 export interface RoundView {
   round: number;
@@ -21,7 +31,9 @@ export interface RoundView {
   race: TimelineSlice | null;
 }
 
-export type ServerMsg = { t: 'state'; now: number; cur: RoundView; next: RoundView | null };
+export type StateMsg = { t: 'state'; now: number; cur: RoundView; next: RoundView | null; me: Me | null };
+export type Reply = { t: 'reply'; id: number; ok: boolean; code?: BetError | 'bad'; data?: unknown };
+export type ServerMsg = StateMsg | Reply;
 
 // 화면에 보내는 돈·베팅 모양 (서버 ledger.ts 가 만든다)
 export interface BetView {

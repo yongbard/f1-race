@@ -1,5 +1,5 @@
 // 웹소켓 연결: 5초마다 sync, 받은 조각을 이어 붙여 넘겨준다. 끊기면 1초부터 두 배씩(최대 30초) 다시 붙는다.
-import { SYNC_MS, type ClientMsg, type RoundView, type ServerMsg } from '../shared/protocol';
+import { SYNC_MS, type ClientMsg, type RoundView, type ServerMsg, type StateMsg } from '../shared/protocol';
 import { mergeSlice, type TimelineSlice } from '../sim/slice';
 import { updateOffset } from './clock';
 import type { RoundPublic } from '../sim/round';
@@ -71,7 +71,8 @@ export class Net {
     ws.onmessage = (e) => {
       if (this.ws !== ws) return;
       this.lastMsg = Date.now();
-      this.receive(JSON.parse(String(e.data)) as ServerMsg);
+      const m = JSON.parse(String(e.data)) as ServerMsg;
+      if (m.t === 'state') this.receive(m);
     };
     ws.onclose = () => {
       if (this.ws !== ws || this.closed) return;
@@ -110,7 +111,7 @@ export class Net {
     return { round: v.round, startAt: v.startAt, pub: i?.pub ?? null, odds: i?.odds ?? null, race: null };
   }
 
-  private receive(m: ServerMsg): void {
+  private receive(m: StateMsg): void {
     this.backoff = 1000;
     this.offset = updateOffset(this.offset, m.now, this.sentAt, Date.now());
     if (m.cur.round !== this.round) {

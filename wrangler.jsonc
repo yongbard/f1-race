@@ -9,5 +9,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Paddock"] }],
   // 알람이 빠져도 10분마다 패독을 깨운다
   "triggers": { "crons": ["*/10 * * * *"] },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // 로그인 확인용 Supabase 주소와 공개 키 (둘 다 공개 값). 로컬 시험용 DEV_AUTH 는 .dev.vars 에만
+  "vars": { "SUPABASE_URL": "", "SUPABASE_ANON_KEY": "" }
 }

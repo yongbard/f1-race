@@ -1,0 +1,31 @@
+import { parse } from './parse';
+
+const j = (o: unknown) => JSON.stringify(o);
+const bet = { round: 601, kind: 'win', car: 3, other: null, stake: 100 };
+
+test('sync 는 그대로, known 은 정수 4개까지', () => {
+  expect(parse(j({ t: 'sync', have: 3, known: [1, 'x', 2, 3, 4, 5] }))).toEqual({ t: 'sync', have: 3, known: [1, 2, 3, 4] });
+  expect(parse(j({ t: 'sync', have: 'x', known: [] }))).toBeNull();
+});
+
+test('bet 메시지 검사', () => {
+  expect(parse(j({ t: 'bet', id: 1, bet }))).toEqual({ t: 'bet', id: 1, bet });
+  expect(parse(j({ t: 'bet', id: 1, bet: { ...bet, kind: 'jackpot' } }))).toBeNull();
+  expect(parse(j({ t: 'bet', id: 1, bet: { ...bet, car: '3' } }))).toBeNull();
+  expect(parse(j({ t: 'bet', id: 1, bet: { ...bet, other: 2.5 } }))).toBeNull();
+  expect(parse(j({ t: 'bet', id: 1.5, bet }))).toBeNull();
+  expect(parse(j({ t: 'bet', id: 1, bet: { ...bet, extra: 'x' } }))).toEqual({ t: 'bet', id: 1, bet }); // 모르는 칸은 버린다
+});
+
+test('info, auth 검사', () => {
+  expect(parse(j({ t: 'info', id: 2, what: 'fame' }))).toEqual({ t: 'info', id: 2, what: 'fame' });
+  expect(parse(j({ t: 'info', id: 1, what: 'secret' }))).toBeNull();
+  expect(parse(j({ t: 'auth', id: 3, token: 'abc' }))).toEqual({ t: 'auth', id: 3, token: 'abc' });
+  expect(parse(j({ t: 'auth', id: 3, token: 5 }))).toBeNull();
+});
+
+test('너무 길거나 JSON 이 아니면 null', () => {
+  expect(parse('x'.repeat(5000))).toBeNull();
+  expect(parse('{')).toBeNull();
+  expect(parse(new ArrayBuffer(4))).toBeNull();
+});

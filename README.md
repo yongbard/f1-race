@@ -57,7 +57,10 @@ f1_race_261203/
     │   ├── testdb.ts     시험 도구: node:sqlite 를 서버 Db 모양으로
     │   ├── ledger.ts     장부: 돈이 움직이는 SQL 전부(베팅, 150개씩 나눈 정산, 매시간 지급, 시즌 마감·명예의 전당)와 화면용 조회
     │   ├── view.ts       sync 에 줄 답 (경과 시각까지만)
-    │   ├── paddock.ts    Durable Object "패독": 알람 한 번에 일 하나, SQLite rounds 표, 웹소켓
+    │   ├── paddock.ts    Durable Object "패독": 알람 한 번에 일 하나, 웹소켓 메시지(sync, auth, bet, info), 소켓에 사용자 붙이기, 내 정보 캐시
+    │   ├── auth.ts       토큰 확인 (Supabase /auth/v1/user 에 묻기, 로컬은 dev:{아이디})
+    │   ├── parse.ts      화면이 보낸 메시지 검사
+    │   ├── sockets.ts    동시 접속 상한 30 (넘으면 오래된 비회원부터 닫기), 베팅 가능한 소켓인지
     │   ├── worker.ts     Worker 입구 (/ws, /health, 10분 cron)
     │   ├── tsconfig.json Workers 타입용 (worker-configuration.d.ts 는 npx wrangler types 로 만듦)
     ├── client/      화면
@@ -69,7 +72,7 @@ f1_race_261203/
     │   ├── ui/           board.ts(순위표, 📷), next.ts(베팅 탭: 다음 경기·배당), tabs.ts(순위/베팅)
     └── tools/
         ├── bench.ts      한 알람 일의 CPU 측정 (npm run bench)
-        └── smoke.ts      서버 확인: sync 두 번 (npm run smoke [-- 주소])
+        └── smoke.ts      서버 확인: 이어 받기, 토큰을 주면 로그인·걸기·내 돈·시즌 순위 (npm run smoke [-- 주소 [토큰]])
 ```
 
 ## 실행
@@ -82,7 +85,7 @@ npm test            시험 (vitest)
 npm run typecheck   타입 검사
 npm run bench       CPU 측정 (한 알람 일: 회차 준비, 경기, 배당 묶음, 정산 한 몫, 시즌 마감 — 목표 p99 4ms 이하)
 npm run dev:server  로컬 서버 (wrangler dev, http://127.0.0.1:8787)
-npm run smoke       로컬 서버 확인
+npm run smoke -- ws://127.0.0.1:8787/ws dev:tester1   로컬 서버 확인 (.dev.vars 에 DEV_AUTH=1, git 제외)
 npm run dev         화면 (http://localhost:5173/f1-race/), 서버 주소는 .env.local 의 VITE_SERVER_URL (없으면 ws://127.0.0.1:8787/ws)
 npm run build       화면 빌드 → dist/
 ```
