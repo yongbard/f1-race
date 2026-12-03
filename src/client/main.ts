@@ -15,12 +15,14 @@ import { makeAuth } from './auth';
 import { openLogin, loginOnStart } from './ui/login';
 import { openBetSheet } from './ui/betsheet';
 import { settledNow } from './settle';
+import { renderMe } from './ui/me';
+import type { BetView, FameRow, SeasonInfo } from '../shared/protocol';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const main = $<HTMLCanvasElement>('main').getContext('2d')!;
 const mini = $<HTMLCanvasElement>('mini').getContext('2d')!;
 const hudLeft = $('hud-left'), hudRight = $('hud-right'), camtag = $('camtag'), camicon = $('camicon');
-const board = $('board'), bet = $('bet'), moneyBtn = $<HTMLButtonElement>('money'), toastEl = $('toast');
+const board = $('board'), bet = $('bet'), mePanel = $('me'), moneyBtn = $<HTMLButtonElement>('money'), toastEl = $('toast');
 
 const url = import.meta.env.VITE_SERVER_URL ?? 'ws://127.0.0.1:8787/ws';
 let state: State | null = null;
@@ -40,6 +42,7 @@ const net = new Net(url, (s) => {
 auth?.onChange(() => {
   net.reauth();
   renderMoney();
+  if (tab === 'me') setTimeout(() => void loadMe(), 1000); // 로그인·로그아웃 뒤 내 기록을 다시
 });
 if (auth) void loginOnStart(auth);
 
@@ -88,10 +91,39 @@ function mineIn(round: number): Set<number> {
   return new Set(state?.me?.bets.filter((b) => b.round === round).map((b) => b.car) ?? []);
 }
 
+// 내 정보 탭: 열 때와 열려 있는 동안 30초마다 서버에 묻는다
+const meData: { season: SeasonInfo | null; fame: FameRow[] | null; history: BetView[] | null } = { season: null, fame: null, history: null };
+let meTimer: number | undefined;
+function drawMe() {
+  renderMe(mePanel, {
+    ...meData, me: state?.me ?? null, now: net.serverNow(), canLogin: !!auth,
+    onLogin: () => auth && openLogin(auth),
+    onLogout: () => void auth?.signOut(),
+  });
+}
+async function loadMe() {
+  const [s, f, h] = await Promise.all([
+    net.request({ t: 'info', what: 'season' }),
+    net.request({ t: 'info', what: 'fame' }),
+    state?.me ? net.request({ t: 'info', what: 'history' }) : Promise.resolve(null),
+  ]);
+  if (s.ok) meData.season = s.data as SeasonInfo;
+  if (f.ok) meData.fame = f.data as FameRow[];
+  meData.history = h?.ok ? (h.data as BetView[]) : null;
+  if (tab === 'me') drawMe();
+}
+
 initTabs($('tabs'), (t) => {
   tab = t;
   board.hidden = t !== 'board';
   bet.hidden = t !== 'bet';
+  mePanel.hidden = t !== 'me';
+  clearInterval(meTimer);
+  if (t === 'me') {
+    drawMe();
+    void loadMe();
+    meTimer = window.setInterval(() => void loadMe(), 30_000);
+  }
   if (t === 'bet') renderNext(bet, nextOf(phaseAt(net.serverNow() - DELAY_MS).round), net.serverNow(), nextCtx());
 });
 

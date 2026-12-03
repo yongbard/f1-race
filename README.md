@@ -70,7 +70,7 @@ f1_race_261203/
     │   ├── auth.ts       로그인(Supabase Auth, 아이디 → 가짜 이메일), 개발 중 ?dev={아이디} 는 로컬 dev 토큰(?dev= 는 로그아웃 상태)
     │   ├── index.html, main.ts, style.css   화면 (서버 시각보다 12초 늦게, 30fps)
     │   ├── draw/         sprites.ts(도트 차), side.ts(옆 중계), minimap.ts(미니맵), chase.ts(뒤에서 따라가기), podium.ts(시상대)
-    │   ├── ui/           board.ts(순위표, 📷, 내가 건 드라이버 노란 줄), next.ts(베팅 탭: 다음 경기·배당·내가 건 것), betsheet.ts(베팅 창: 우승/3위 안/맞대결, 금액 칩), tabs.ts(순위/베팅), login.ts(로그인·가입·구경만 창)
+    │   ├── ui/           board.ts(순위표, 📷, 내가 건 드라이버 노란 줄), next.ts(베팅 탭: 다음 경기·배당·내가 건 것), betsheet.ts(베팅 창: 우승/3위 안/맞대결, 금액 칩), tabs.ts(순위/베팅/내 정보), login.ts(로그인·가입·구경만 창), me.ts(내 정보: 돈·시즌 남은 시간·돈 순위·챔피언십·내 기록·명예의 전당)
     │   ├── settle.ts     정산 알림 (정산 전이던 베팅이 정산되면 회차별로 묶음)
     └── tools/
         ├── bench.ts      한 알람 일의 CPU 측정 (npm run bench)

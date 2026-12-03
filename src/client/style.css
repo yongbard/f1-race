@@ -106,3 +106,16 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
 .preview { margin: 8px 0 4px; color: var(--mine); }
 .toast { position: fixed; left: 50%; top: calc(40px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 10;
   max-width: 440px; padding: 8px 12px; background: var(--mine); color: #111; font-size: 12px; border-radius: 3px; }
+
+/* 내 정보 탭 */
+.me-head { display: flex; align-items: center; gap: 10px; padding-bottom: 6px; }
+.me-head b { font-weight: normal; font-size: 14px; }
+.money-big { color: var(--mine); flex: 1; }
+.me-head .dim { flex: 1; }
+.small { padding: 6px 10px; font-size: 11px; }
+.panel .row.win .odd:last-child { color: #5fd35f; }
+.panel .row.lose { color: var(--dim); }
+.panel .row .pos { width: 44px; }
+.fame { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.fame b { font-weight: normal; }
+.fame p { margin-top: 4px; }
