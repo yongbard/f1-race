@@ -11,3 +11,19 @@ test('로그인 안 한 소켓의 베팅은 거절', () => {
   expect(betGate({ uid: 'u', name: 'a', exp: 4, at: 0 }, 5)).toBe('auth');
   expect(betGate({ uid: 'u', name: 'a', exp: 6, at: 0 }, 5)).toBeNull();
 });
+
+import { oddsForBet as lookupOdds } from './sockets';
+import { roundStart } from '../sim/schedule';
+
+test('다음 회차가 아닌 베팅은 회차를 읽지도 않는다', () => {
+  const asked: number[] = [];
+  const odds = { win: [], top3: [], h2h: [] };
+  const row = (n: number) => (asked.push(n), { status: 'ready' as const, odds });
+  const now = roundStart(600) + 1000;
+  expect(lookupOdds(595, now, row)).toBeNull();
+  expect(lookupOdds(600, now, row)).toBeNull();
+  expect(asked).toEqual([]);
+  expect(lookupOdds(601, now, row)).toBe(odds);
+  expect(lookupOdds(601, now, () => ({ status: 'prepped' as const, odds: null }))).toBeNull();
+  expect(asked).toEqual([601]);
+});

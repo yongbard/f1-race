@@ -20,11 +20,11 @@ const meta = (db: Db) => new Map(db.exec<{ k: string; v: number }>(Q_META).toArr
 const setMeta = (db: Db, k: string, v: number) => db.exec('INSERT OR REPLACE INTO meta(k, v) VALUES (?, ?)', k, v);
 
 export function readWorld(db: Db, now: number): World {
+  const m = meta(db);
   const rows = [
     ...db.exec<{ round: number; status: Status }>(Q_RECENT, roundAt(now)).toArray(),
-    ...db.exec<{ round: number; status: Status }>(Q_PENDING).toArray(),
+    ...db.exec<{ round: number; status: Status }>(Q_PENDING, m.get('settled_below') ?? 0).toArray(),
   ].sort((a, b) => a.round - b.round);
-  const m = meta(db);
   return { status: new Map(rows.map((r) => [r.round, r.status])), grantedHour: m.get('granted_hour')!, closedSeason: m.get('closed_season')! };
 }
 

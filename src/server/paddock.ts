@@ -12,7 +12,7 @@ import type { Me, Reply } from '../shared/protocol';
 import { seasonOf } from '../shared/economy';
 import { parse } from './parse';
 import { checkToken } from './auth';
-import { pickEvict, betGate, MAX_SOCKETS, FULL_CODE, type Att } from './sockets';
+import { pickEvict, betGate, oddsForBet, MAX_SOCKETS, FULL_CODE, type Att } from './sockets';
 import { migrate, type Db } from './schema';
 import * as L from './ledger';
 import type { Timeline } from '../sim/race';
@@ -148,8 +148,7 @@ export class Paddock extends DurableObject<Env> {
     if (msg.t === 'bet') {
       const gate = betGate(a, now);
       if (gate) return reply({ ok: false, code: gate });
-      const row = this.row(msg.bet.round);
-      const odds = row?.status === 'ready' ? row.odds : null;
+      const odds = oddsForBet(msg.bet.round, now, (n) => this.row(n));
       const err = this.ctx.storage.transactionSync(() => L.placeBet(this.db, a.uid!, msg.bet, now, odds));
       this.meCache.delete(a.uid!);
       return reply(err ? { ok: false, code: err } : { ok: true });

@@ -27,7 +27,6 @@ const V2 = [
   'DROP INDEX IF EXISTS pending',
   // 정산하지 않은 회차만 담는 부분 색인 (보통 0 ~ 3줄)
   "CREATE INDEX IF NOT EXISTS unsettled ON rounds(round, status) WHERE status != 'settled'",
-  "UPDATE rounds SET status = 'settled' WHERE status = 'raced'", // 1단계 회차에는 베팅이 없다
 ];
 
 export function migrate(db: Db, now: number): void {
@@ -40,12 +39,15 @@ export function migrate(db: Db, now: number): void {
     const set = 'INSERT OR REPLACE INTO meta(k, v) VALUES (?, ?)';
     db.exec(set, 'granted_hour', hourAt(now));
     db.exec(set, 'closed_season', seasonOf(roundAt(now)) - 1);
+    // 1단계 회차(베팅 없음)는 정산된 것으로 본다. 1000줄(각 약 20KB)의 status 를 고쳐 쓰면 CPU 한도를 몇 배 넘으므로
+    // 줄은 그대로 두고 경계만 적는다. 남은 줄은 prep 의 7일 정리가 하나씩 지운다.
+    db.exec(set, 'settled_below', roundAt(now));
     db.exec(set, 'schema', 2);
   }
 }
 
 // 지금 회차부터
 export const Q_RECENT = 'SELECT round, status FROM rounds WHERE round >= ?';
-// 정산하지 않은 회차 (늦게 깨어났을 때 따라잡기, 정산 기다리기)
-export const Q_PENDING = "SELECT round, status FROM rounds WHERE status != 'settled'";
+// 정산하지 않은 회차 (늦게 깨어났을 때 따라잡기, 정산 기다리기). 인자는 meta 의 settled_below
+export const Q_PENDING = "SELECT round, status FROM rounds WHERE status != 'settled' AND round >= ?";
 export const Q_META = 'SELECT k, v FROM meta';

@@ -57,3 +57,18 @@ for (let i = 0; i < 100 + 20; i++) {
 }
 console.log(`settle ${L.SETTLE_CHUNK} of 1000  ${stat(settle)}`);
 console.log(`closeSeason 200    ${stat(close)}`);
+
+// 표 버전 올리기: 배포된 서버처럼 1단계 경기 1000개(실제 타임라인)가 있을 때 v1 → v2 한 번
+const mig: number[] = [];
+const tls = Array.from({ length: 20 }, (_, i) => { const r = makeRound(i, i + 1, i + 2, zero); return JSON.stringify(runRace(r.pub, r.secret, i, zero)); });
+for (let i = 0; i < 25; i++) {
+  const raw = new DatabaseSync(':memory:');
+  raw.exec(`CREATE TABLE rounds(round INTEGER PRIMARY KEY, status TEXT NOT NULL, pub TEXT NOT NULL, secret TEXT NOT NULL,
+    pub_seed INTEGER NOT NULL, odds_acc TEXT, odds TEXT, race_seed INTEGER, timeline TEXT)`);
+  raw.exec("CREATE INDEX pending ON rounds(round, status) WHERE status != 'raced'");
+  const ins = raw.prepare("INSERT INTO rounds(round, status, pub, secret, pub_seed, timeline) VALUES (?, 'raced', '{}', ?, 0, ?)");
+  for (let r = 0; r < 1000; r++) ins.run(r, 'x'.repeat(600), tls[r % 20]);
+  const [tm] = time(() => migrate(toDb(raw), roundStart(999) + 5000));
+  if (i >= 5) mig.push(tm);
+}
+console.log(`migrate v1→v2 1000 ${stat(mig)}`);
