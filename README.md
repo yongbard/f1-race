@@ -98,4 +98,4 @@ npm run build       화면 빌드 → dist/
 - 로컬: C:\Users\USER\Desktop\yongbeom\f1_race_261203
 - 화면: https://yongbard.github.io/f1-race/ (레포 yongbard/f1-race, main push 때 Actions 가 시험·빌드·배포, 레포 변수 VITE_SERVER_URL)
 - 서버: https://f1-race.dydqkem.workers.dev (웹소켓 wss://f1-race.dydqkem.workers.dev/ws, Cloudflare 계정 dydqkem@gmail.com, 배포는 npx wrangler deploy)
-- 로그인: Supabase Auth (2단계)
+- 로그인: Supabase Auth, 프로젝트 f1-race (https://vhqtocjffyriemovnier.supabase.co, 공개 키 sb_publishable_ugZFQLyWCO4FHPSyJnLVCw_FWJpdN4X, 이메일 확인 꺼짐). 서버는 wrangler.jsonc vars, 화면은 레포 변수 VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY. 일주일 동안 아무도 로그인하지 않으면 Supabase 가 프로젝트를 멈춤 → 대시보드에서 다시 켜기(경기는 계속 돎)
