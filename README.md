@@ -53,6 +53,9 @@ f1_race_261203/
     │   ├── worker.ts     Worker 입구 (/ws, /health, 10분 cron)
     │   ├── tsconfig.json Workers 타입용 (worker-configuration.d.ts 는 npx wrangler types 로 만듦)
     ├── client/      화면
+    │   ├── clock.ts      서버 시각 맞추기
+    │   ├── playback.ts   t 초의 차 상태(거리, 순위, 선두와 차, 타이어, 피트)
+    │   ├── net.ts        웹소켓: 5초마다 sync, 이어 붙이기, 다시 붙기
     └── tools/
         ├── bench.ts      한 알람 일의 CPU 측정 (npm run bench)
         └── smoke.ts      서버 확인: sync 두 번 (npm run smoke [-- 주소])

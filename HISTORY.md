@@ -13,3 +13,4 @@
 - 같은 날: Task 4 — 배당(src/sim/odds.ts)과 CPU 측정(src/tools/bench.ts). 처음 측정에서 회차 준비 p99 9ms(코스 꼬임 검사), 경기 p99 4.09ms 로 기준 초과 → 꼬임 검사를 64점만, 경기 코드에서 바뀌는 변수를 잡는 클로저 제거, 통과 시각 1/1000초 반올림. 최종(이 PC, 200회차): 회차 준비 p50 0.62 / p99 1.20ms, 경기+저장 p50 0.79 / p99 1.51ms, 배당 4번 묶음 p50 2.39 / p99 3.89ms → ODDS_CHUNK 4 (400번 = 알람 100번). 예선은 숨은 컨디션과 무관하게 바꿈(배당이 실제 결과와 0.11 어긋나서). 시험 31개.
 - 같은 날: Task 5 — 타임라인 자르기·합치기(src/sim/slice.ts), 메시지(src/shared/protocol.ts), 회차 진행 규칙(src/server/cycle.ts), sync 답(src/server/view.ts). 경기 기록의 젖은 정도는 5초 간격 점. 시험 47개.
 - 같은 날: Task 6 — Durable Object 패독(src/server/paddock.ts)과 Worker(src/server/worker.ts), wrangler 4.170. 로컬 wrangler dev 에서 smoke 확인: 회차 514 경기 계산, 이어 받기 맞음, 다음 회차 배당 약 50초 만에 채워짐, 오류 없음. 알람이 빠질 때를 대비해 10분 cron 으로 패독을 깨움.
+- 같은 날: Task 7 — 화면 쪽 서버 시각 맞추기(src/client/clock.ts), 재생(src/client/playback.ts), 웹소켓 연결(src/client/net.ts). 시험 59개.
