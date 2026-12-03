@@ -1,24 +1,46 @@
 // 서버가 다음에 할 일 하나를 정한다. 위에서부터 처음 맞는 규칙.
 import { roundAt, roundStart } from '../sim/schedule';
+import { HOURS_PER_SEASON, SETTLE_MS, hourAt, hourStartMs, seasonOf } from '../shared/economy';
 
-export type Status = 'prepped' | 'ready' | 'raced';
-export type Action = { kind: 'prep' | 'odds' | 'race'; round: number };
+export type Status = 'prepped' | 'ready' | 'raced' | 'settled';
+export type Action =
+  | { kind: 'prep' | 'odds' | 'race' | 'settle'; round: number }
+  | { kind: 'grant'; hour: number }
+  | { kind: 'close'; season: number };
 
-export function nextAction(now: number, status: Map<number, Status>): { action: Action | null; wakeAt: number } {
+export interface World {
+  status: Map<number, Status>; // 지금 회차부터 + 정산 안 된 회차
+  grantedHour: number; // 여기까지 매시간 돈을 줬다
+  closedSeason: number; // 여기까지 시즌을 마감했다
+}
+
+const unraced = (s: Status | undefined) => s === 'prepped' || s === 'ready';
+
+export function nextAction(now: number, w: World): { action: Action | null; wakeAt: number } {
   const cur = roundAt(now);
-  const go = (kind: Action['kind'], round: number) => ({ action: { kind, round }, wakeAt: now });
+  const go = (action: Action) => ({ action, wakeAt: now });
+  const rows = [...w.status].sort((a, b) => a[0] - b[0]);
   // 1) 지난 회차 중 준비됐지만 경기하지 않은 것 (늦게 깨어났을 때)
-  const late = [...status].filter(([n, s]) => n < cur && s !== 'raced').map(([n]) => n).sort((a, b) => a - b);
-  if (late.length) return go('race', late[0]);
-  // 2) 지금 회차가 없으면 준비
-  const sc = status.get(cur);
-  if (!sc) return go('prep', cur);
-  // 3) 지금 회차 경기
-  if (sc !== 'raced') return go('race', cur);
-  // 4) 다음 회차 준비, 5) 배당
-  const sn = status.get(cur + 1);
-  if (!sn) return go('prep', cur + 1);
-  if (sn === 'prepped') return go('odds', cur + 1);
-  // 6) 쉼
-  return { action: null, wakeAt: roundStart(cur + 1) };
+  const late = rows.find(([n, s]) => n < cur && unraced(s));
+  if (late) return go({ kind: 'race', round: late[0] });
+  // 2) 지금 회차 준비, 경기
+  const sc = w.status.get(cur);
+  if (!sc) return go({ kind: 'prep', round: cur });
+  if (unraced(sc)) return go({ kind: 'race', round: cur });
+  // 3) 결승선이 화면에 나온 뒤 정산
+  const due = rows.find(([n, s]) => s === 'raced' && now >= roundStart(n) + SETTLE_MS);
+  if (due) return go({ kind: 'settle', round: due[0] });
+  // 4) 매시간 지급: 닫히지 않은 가장 오래된 시즌의 마지막 시간까지
+  const target = Math.min(hourAt(now), (w.closedSeason + 2) * HOURS_PER_SEASON - 1);
+  if (w.grantedHour < target) return go({ kind: 'grant', hour: target });
+  // 5) 시즌 마감
+  if (w.closedSeason < seasonOf(cur) - 1) return go({ kind: 'close', season: w.closedSeason + 1 });
+  // 6) 다음 회차 준비, 배당
+  const sn = w.status.get(cur + 1);
+  if (!sn) return go({ kind: 'prep', round: cur + 1 });
+  if (sn === 'prepped') return go({ kind: 'odds', round: cur + 1 });
+  // 7) 쉼: 다음 회차 출발, 다음 정시, 정산 기다리는 회차 중 이른 때
+  let wakeAt = Math.min(roundStart(cur + 1), hourStartMs(hourAt(now) + 1));
+  for (const [n, s] of rows) if (s === 'raced') wakeAt = Math.min(wakeAt, roundStart(n) + SETTLE_MS);
+  return { action: null, wakeAt };
 }

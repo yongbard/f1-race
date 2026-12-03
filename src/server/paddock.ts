@@ -1,7 +1,7 @@
 // 패독: 회차를 진행하는 Durable Object 하나. 알람 한 번에 일 하나 (CPU 10ms 한도).
 // 무엇을 할지는 cycle.ts, 무엇을 보낼지는 view.ts 가 정한다.
 import { DurableObject } from 'cloudflare:workers';
-import { nextAction, type Action, type Status } from './cycle';
+import { nextAction, type Action, type Status, type World } from './cycle';
 import { buildState, type RoundRow } from './view';
 import { roundAt } from '../sim/schedule';
 import { randomSeed } from '../sim/rng';
@@ -9,7 +9,7 @@ import { makeRound, type RoundPublic, type RoundSecret } from '../sim/round';
 import { runRace } from '../sim/race';
 import { newAcc, oddsChunk, finalizeOdds, ODDS_CHUNK, ODDS_RUNS, type OddsAcc } from '../sim/odds';
 import type { ClientMsg } from '../shared/protocol';
-import { SCHEMA, Q_RECENT, Q_PENDING } from './schema';
+import { migrate, Q_RECENT, Q_PENDING, Q_META, type Db } from './schema';
 
 const BOOST = new Array(11).fill(0); // 팀 후원은 3단계
 const KEEP_ROUNDS = 1008; // 7일
@@ -17,20 +17,23 @@ const ODDS_GAP_MS = 500;
 
 export class Paddock extends DurableObject<Env> {
   private sql: SqlStorage;
+  private db: Db;
   private cache = new Map<number, RoundRow>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
-    for (const q of SCHEMA) this.sql.exec(q);
+    this.db = this.sql as unknown as Db; // SqlStorage 의 제네릭 제약만 다르다
+    migrate(this.db, Date.now());
   }
 
-  private statuses(now: number): Map<number, Status> {
+  private world(now: number): World {
     const rows = [
       ...this.sql.exec<{ round: number; status: Status }>(Q_RECENT, roundAt(now)),
       ...this.sql.exec<{ round: number; status: Status }>(Q_PENDING),
     ];
-    return new Map(rows.map((r) => [r.round, r.status]));
+    const meta = new Map(this.sql.exec<{ k: string; v: number }>(Q_META).toArray().map((r) => [r.k, r.v]));
+    return { status: new Map(rows.map((r) => [r.round, r.status])), grantedHour: meta.get('granted_hour')!, closedSeason: meta.get('closed_season')! };
   }
 
   private row(n: number): RoundRow | null {
@@ -48,6 +51,7 @@ export class Paddock extends DurableObject<Env> {
   }
 
   private run(a: Action, now: number): void {
+    if (a.kind === 'settle' || a.kind === 'grant' || a.kind === 'close') return; // Task 3
     this.cache.delete(a.round);
     if (a.kind === 'prep') {
       const pubSeed = randomSeed();
@@ -76,13 +80,13 @@ export class Paddock extends DurableObject<Env> {
 
   private async schedule(): Promise<void> {
     const now = Date.now();
-    const { action, wakeAt } = nextAction(now, this.statuses(now));
+    const { action, wakeAt } = nextAction(now, this.world(now));
     await this.ctx.storage.setAlarm(action ? now + (action.kind === 'odds' ? ODDS_GAP_MS : 0) : wakeAt);
   }
 
   async alarm(): Promise<void> {
     const now = Date.now();
-    const { action } = nextAction(now, this.statuses(now));
+    const { action } = nextAction(now, this.world(now));
     if (action) this.run(action, now);
     await this.schedule();
   }

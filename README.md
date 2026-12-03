@@ -52,8 +52,9 @@ f1_race_261203/
     │   ├── economy.ts    돈·시간 규칙: 시즌(1008회차), 매시간 지급, 베팅 한도·검사, 배당금, 챔피언십 점수
     │   └── loginid.ts    아이디 규칙(영문 소문자·숫자 4 ~ 16자), 가짜 이메일 ↔ 이름
     ├── server/      Cloudflare Worker·Durable Object
-    │   ├── cycle.ts      다음에 할 일 정하기 (준비 → 배당 → 출발 때 경기, 늦게 깨면 따라잡기)
-    │   ├── schema.ts     SQLite 표·색인·쿼리 (알람마다 표 전체를 읽지 않게)
+    │   ├── cycle.ts      다음에 할 일 정하기 (준비 → 배당 → 출발 때 경기 → 7분 15초 정산, 정시 지급, 시즌 마감, 늦게 깨면 따라잡기)
+    │   ├── schema.ts     SQLite 표·색인·쿼리와 표 버전 올리기(v2: players, bets, standings, fame, meta)
+    │   ├── testdb.ts     시험 도구: node:sqlite 를 서버 Db 모양으로
     │   ├── view.ts       sync 에 줄 답 (경과 시각까지만)
     │   ├── paddock.ts    Durable Object "패독": 알람 한 번에 일 하나, SQLite rounds 표, 웹소켓
     │   ├── worker.ts     Worker 입구 (/ws, /health, 10분 cron)
