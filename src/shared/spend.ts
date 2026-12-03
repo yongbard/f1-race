@@ -1,12 +1,17 @@
 // 돈 쓰는 곳 규칙: 정보 가격, 꾸미기 물건, 팀 후원(효과, 돌려받는 몫, 보상 배수), 칭호 글. 서버가 정하고 화면은 미리 보기에만 쓴다.
 import { roundAt } from '../sim/schedule';
 import { BOOST_MAX, TEAMS } from '../sim/grid';
-import { seasonOf, seasonStartMs } from './economy';
+import { ROUND_LIMIT, betLimit, seasonOf, seasonStartMs } from './economy';
 import type { Standing } from './protocol';
 
 export type IntelWhat = 'weather' | 'tyres' | 'form';
 export const INTEL_WHATS: IntelWhat[] = ['weather', 'tyres', 'form'];
-export const INTEL_PRICE: Record<IntelWhat, number> = { weather: 20, tyres: 20, form: 50 };
+// 측정: npm run intelvalue -- 150 (2026-12-04, 컨디션 폭 0.2). 500 걸 때 회차당 평균 이익 form +282(표준오차 91),
+// tyres +10(78), weather -116(52). 가격 = 10 단위 내림(이익의 절반), 표준오차 2배 안이면 10.
+export const INTEL_PRICE: Record<IntelWhat, number> = { weather: 10, tyres: 10, form: 140 };
+
+/** 그 회차의 정보 가격: 베팅 한도에 비례 (최종전은 한도가 10배라 정보 값도 10배) */
+export const intelPrice = (what: IntelWhat, round: number) => (INTEL_PRICE[what] * betLimit(round)) / ROUND_LIMIT;
 
 // 닉네임 색 (어두운 바탕에서 읽히는 8색), 응원 깃발은 팀 색
 export const COLORS: readonly string[] = ['#FF6B6B', '#FFB347', '#FFE066', '#7CE38B', '#4DD0E1', '#6FA8FF', '#C792EA', '#FF8AD8'];

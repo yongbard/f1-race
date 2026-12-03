@@ -50,7 +50,7 @@ export function paceOf(car: number, c: PaceCtx): number {
 const CHANGE: Record<Weather, [number, number]> = { sun: [0.05, 0.2], cloud: [0.25, 0.6], rain: [0.3, 0.7] };
 
 export function sampleSecret(weather: Weather, rng: Rng): RoundSecret {
-  const condition = DRIVERS.map(() => rng.normal() * 0.4);
+  const condition = DRIVERS.map(() => rng.normal() * 0.2); // 0.4 면 컨디션 정보 하나로 500 걸 때 회차당 +1,120 (src/tools/intelvalue.ts)
   const [lo, hi] = CHANGE[weather];
   const changeChance = lo + rng.next() * (hi - lo);
   const plan = TEAMS.map(() => {

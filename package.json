@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/server/tsconfig.json",
     "test": "vitest run",
     "bench": "tsx src/tools/bench.ts",
-    "smoke": "tsx src/tools/smoke.ts"
+    "smoke": "tsx src/tools/smoke.ts",
+    "intelvalue": "tsx src/tools/intelvalue.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

@@ -60,3 +60,9 @@ test('칭호 글', () => {
   expect(S.titleText('main:11')).toBeNull();
   expect(S.titleText('<b>')).toBeNull();
 });
+
+test('정보 가격은 그 회차 베팅 한도에 비례 (최종전 10배)', () => {
+  expect(S.intelPrice('form', 601)).toBe(S.INTEL_PRICE.form);
+  expect(S.intelPrice('form', 990)).toBe(S.INTEL_PRICE.form * 10);
+  expect(S.intelPrice('weather', 990 + 1008)).toBe(S.INTEL_PRICE.weather * 10);
+});
