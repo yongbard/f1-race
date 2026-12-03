@@ -13,6 +13,7 @@ export interface RoundPublic {
   weather: Weather;
   grid: number[]; // 출발 순서의 차 번호
   laps: number;
+  boost: number[]; // 11 팀, 이 회차 준비 때까지 쌓인 후원금의 효과 (배당에도 들어감)
 }
 
 export interface RoundSecret {
@@ -75,5 +76,5 @@ export function makeRound(round: number, pubSeed: number, secretSeed: number, bo
     return t + q.normal() * 0.35; // 예선은 숨은 컨디션과 무관 (배당 미리 돌리기와 맞추려고)
   });
   const grid = DRIVERS.map((_, i) => i).sort((a, b) => times[a] - times[b]);
-  return { pub: { round, track, weather, grid, laps: LAPS }, secret };
+  return { pub: { round, track, weather, grid, laps: LAPS, boost }, secret };
 }

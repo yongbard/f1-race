@@ -22,7 +22,11 @@ export interface Driver {
 }
 
 // 팀 후원 효과의 최대값 (구간 시간 비율로 줄여 줌)
-export const BOOST_MAX = 0.03;
+export const BOOST_MAX = 0.01;
+
+// 후원이 없을 때 시즌(1008경기) 팀 순위, 팀 번호 순. 시즌 끝 보상 배수의 기준.
+// 측정: npx tsx src/tools/seasonspread.ts 4 (2026-12-04, 4시즌 모두 같았고 7·8위, 9·10위만 가끔 바뀜)
+export const EXPECT_RANK: readonly number[] = [1, 3, 2, 4, 6, 5, 7, 10, 8, 9, 11];
 
 const T = (id: string, name: string, color: string, power: number, grip: number, crew: number, strategist: number): Team =>
   ({ id, name, color, power, grip, crew, strategist });

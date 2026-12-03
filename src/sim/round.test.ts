@@ -48,3 +48,8 @@ test('그리드 데이터: 11팀 22명, 팀마다 둘', () => {
   expect(TEAMS).toHaveLength(11); expect(DRIVERS).toHaveLength(22);
   for (let t = 0; t < 11; t++) expect(DRIVERS.filter(d => d.team === t)).toHaveLength(2);
 });
+
+test('준비한 회차는 받은 후원 효과를 공개 정보로 갖는다', () => {
+  const boost = [0.005, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  expect(makeRound(5, 1, 2, boost).pub.boost).toEqual(boost);
+});
