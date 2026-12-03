@@ -1,0 +1,50 @@
+import { makeRound } from './round';
+import { TEAMS, DRIVERS } from './grid';
+
+const zero = Array(11).fill(0);
+
+test('같은 시드는 같은 회차', () => {
+  expect(makeRound(5, 11, 22, zero)).toEqual(makeRound(5, 11, 22, zero));
+});
+test('그리드는 0~21 의 순열', () => {
+  const { pub } = makeRound(5, 11, 22, zero);
+  expect([...pub.grid].sort((a, b) => a - b)).toEqual([...Array(22).keys()]);
+  expect(pub.laps).toBe(15);
+  expect(pub.round).toBe(5);
+});
+test('날씨 비율은 맑음 50, 흐림 30, 비 20 (±5%)', () => {
+  const n = 2000, c = { sun: 0, cloud: 0, rain: 0 };
+  for (let i = 0; i < n; i++) c[makeRound(i, i * 7 + 1, i * 13 + 2, zero).pub.weather]++;
+  expect(Math.abs(c.sun / n - 0.5)).toBeLessThan(0.05);
+  expect(Math.abs(c.cloud / n - 0.3)).toBeLessThan(0.05);
+  expect(Math.abs(c.rain / n - 0.2)).toBeLessThan(0.05);
+});
+test('숨은 값의 범위', () => {
+  for (let i = 0; i < 500; i++) {
+    const { pub, secret } = makeRound(i, i + 1, i + 2, zero);
+    const [lo, hi] = { sun: [0.05, 0.2], cloud: [0.25, 0.6], rain: [0.3, 0.7] }[pub.weather];
+    expect(secret.changeChance).toBeGreaterThanOrEqual(lo); expect(secret.changeChance).toBeLessThanOrEqual(hi);
+    expect(secret.condition).toHaveLength(22);
+    expect(secret.plan).toHaveLength(11);
+    for (const p of secret.plan) {
+      expect(p.pitLap).toBeGreaterThanOrEqual(5); expect(p.pitLap).toBeLessThanOrEqual(10);
+      if (pub.weather === 'rain') expect(p.start).toBe('W'); else expect(['S', 'H']).toContain(p.start);
+    }
+  }
+});
+test('강한 팀이 평균적으로 앞에서 출발', () => {
+  const avg = (team: number) => {
+    let s = 0, k = 0;
+    for (let i = 0; i < 300; i++) {
+      const g = makeRound(i, i + 1, i + 2, zero).pub.grid;
+      g.forEach((car, pos) => { if (DRIVERS[car].team === team) { s += pos; k++; } });
+    }
+    return s / k;
+  };
+  const mcl = TEAMS.findIndex(t => t.name === 'McLaren'), cad = TEAMS.findIndex(t => t.name === 'Cadillac');
+  expect(avg(mcl)).toBeLessThan(avg(cad));
+});
+test('그리드 데이터: 11팀 22명, 팀마다 둘', () => {
+  expect(TEAMS).toHaveLength(11); expect(DRIVERS).toHaveLength(22);
+  for (let t = 0; t < 11; t++) expect(DRIVERS.filter(d => d.team === t)).toHaveLength(2);
+});

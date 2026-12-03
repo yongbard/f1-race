@@ -1,0 +1,79 @@
+// 회차 준비: 날씨, 코스, 숨은 값(컨디션, 날씨 변화 확률, 팀 타이어 계획), 예선 → 출발 순서.
+import { makeRng, type Rng } from './rng';
+import { makeTrack, SEGS, type Track } from './track';
+import { DRIVERS, TEAMS } from './grid';
+
+export type Weather = 'sun' | 'cloud' | 'rain';
+export type Tyre = 'S' | 'H' | 'W';
+export const LAPS = 15;
+
+export interface RoundPublic {
+  round: number;
+  track: Track;
+  weather: Weather;
+  grid: number[]; // 출발 순서의 차 번호
+  laps: number;
+}
+
+export interface RoundSecret {
+  condition: number[]; // 22, 바퀴당 초, 음수가 좋음
+  changeChance: number; // 경기 중 날씨가 바뀔 확률 (맑음·흐림 → 비, 비 → 그침)
+  plan: { start: Tyre; pitLap: number }[]; // 11 팀
+}
+
+export interface PaceCtx {
+  straight: number;
+  wetness: number;
+  tyre: Tyre;
+  tyreAge: number; // 바퀴
+  condition: number;
+  boost: number[];
+}
+
+const BASE_SEG = 3.2;
+
+// 구간 한 칸 기준 시간(초). race.ts 와 예선이 같이 쓴다.
+export function paceOf(car: number, c: PaceCtx): number {
+  const d = DRIVERS[car], t = TEAMS[d.team];
+  const carf = 0.12 * (t.power - 0.8) * c.straight + 0.12 * (t.grip - 0.8) * (1 - c.straight);
+  const drv = 0.1 * (d.pace - 0.85);
+  let time = BASE_SEG * (1 - carf - drv - c.boost[d.team]);
+  time *= 1 + c.wetness * (0.15 + 0.1 * (1 - d.wet));
+  const care = 1.3 - d.tyre;
+  if (c.tyre === 'S') time += -0.05 + 0.012 * care * c.tyreAge + c.wetness * 0.9;
+  else if (c.tyre === 'H') time += 0.05 + 0.004 * care * c.tyreAge + c.wetness * 0.9;
+  else time += 0.02 + 0.003 * care * c.tyreAge + (1 - c.wetness) * 0.5;
+  return time + c.condition / SEGS;
+}
+
+const CHANGE: Record<Weather, [number, number]> = { sun: [0.05, 0.2], cloud: [0.25, 0.6], rain: [0.3, 0.7] };
+
+export function sampleSecret(weather: Weather, rng: Rng): RoundSecret {
+  const condition = DRIVERS.map(() => rng.normal() * 0.25);
+  const [lo, hi] = CHANGE[weather];
+  const changeChance = lo + rng.next() * (hi - lo);
+  const plan = TEAMS.map(() => {
+    if (weather === 'rain') return { start: 'W' as Tyre, pitLap: rng.int(5, 10) };
+    return rng.next() < 0.5 ? { start: 'S' as Tyre, pitLap: rng.int(5, 8) } : { start: 'H' as Tyre, pitLap: rng.int(7, 10) };
+  });
+  return { condition, changeChance, plan };
+}
+
+export function makeRound(round: number, pubSeed: number, secretSeed: number, boost: number[]): { pub: RoundPublic; secret: RoundSecret } {
+  const rng = makeRng(pubSeed);
+  const w = rng.next();
+  const weather: Weather = w < 0.5 ? 'sun' : w < 0.8 ? 'cloud' : 'rain';
+  const track = makeTrack(rng.fork(1));
+  const secret = sampleSecret(weather, makeRng(secretSeed));
+  const q = rng.fork(2);
+  const wetness = weather === 'rain' ? 0.8 : 0;
+  const tyre: Tyre = weather === 'rain' ? 'W' : 'S';
+  const times = DRIVERS.map((_, car) => {
+    let t = 0;
+    for (const straight of track.straight)
+      t += paceOf(car, { straight, wetness, tyre, tyreAge: 0, condition: secret.condition[car], boost });
+    return t + q.normal() * 0.15;
+  });
+  const grid = DRIVERS.map((_, i) => i).sort((a, b) => times[a] - times[b]);
+  return { pub: { round, track, weather, grid, laps: LAPS }, secret };
+}

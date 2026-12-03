@@ -37,7 +37,10 @@ f1_race_261203/
 └── src/
     ├── sim/         순수 경기 모듈 (Workers·브라우저·Node 공용, Math.random 금지)
     │   ├── rng.ts        시드 난수 (mulberry32, fork 로 갈래)
-    │   └── schedule.ts   회차 번호·시각 (회차 0 = 2026-11-30 00:00 KST, 10분 회차)
+    │   ├── schedule.ts   회차 번호·시각 (회차 0 = 2026-11-30 00:00 KST, 10분 회차)
+    │   ├── grid.ts       2026 팀 11개·드라이버 22명과 능력치(대략)
+    │   ├── track.ts      코스 생성 (닫힌 곡선 64점, 구간 8개의 직선 정도)
+    │   └── round.ts      회차 준비: 날씨, 숨은 값, 예선, 구간 시간 계산(paceOf)
     ├── shared/      서버 ↔ 화면 메시지
     ├── server/      Cloudflare Worker·Durable Object
     ├── client/      화면
