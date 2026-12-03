@@ -42,9 +42,12 @@ f1_race_261203/
     │   ├── track.ts      코스 생성 (닫힌 곡선 64점, 구간 8개의 직선 정도)
     │   ├── round.ts      회차 준비: 날씨, 숨은 값, 예선, 구간 시간 계산(paceOf)
     │   ├── race.ts       경기 시뮬레이션 → 타임라인 (타이어, 피트, 비, 리타이어, 세이프티카)
-    │   └── odds.ts       배당: 숨은 값을 새로 뽑아 400번 미리 돌림, 집 몫 10%, 한 알람에 4번
-    ├── shared/      서버 ↔ 화면 메시지
+    │   ├── odds.ts       배당: 숨은 값을 새로 뽑아 400번 미리 돌림, 집 몫 10%, 한 알람에 4번
+    │   └── slice.ts      타임라인 자르기(서버)·이어 붙이기(화면)
+    ├── shared/protocol.ts   서버 ↔ 화면 메시지, DELAY_MS 6초, SYNC_MS 5초
     ├── server/      Cloudflare Worker·Durable Object
+    │   ├── cycle.ts      다음에 할 일 정하기 (준비 → 배당 → 출발 때 경기, 늦게 깨면 따라잡기)
+    │   └── view.ts       sync 에 줄 답 (경과 시각까지만)
     ├── client/      화면
     └── tools/
         └── bench.ts      한 알람 일의 CPU 측정 (npm run bench)

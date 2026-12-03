@@ -32,6 +32,7 @@ const SC_SEG = 4.2; // 세이프티카 중 구간 시간
 const LAP_EST = 25; // 날씨 변화·세이프티카 길이 계산용 바퀴 시간
 const HOLD = 0.3; // 추월 실패 때 앞차와의 간격
 const SC_GAP = 0.4;
+const WET_STEP = 5;
 
 function wetness(x: number, w0: number, tc: number, w1: number, ramp: number): number {
   if (tc < 0 || x <= tc) return w0;
@@ -88,7 +89,10 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
         tc = now;
         w1 = w0 > 0 ? 0 : 0.8;
         ramp = (w0 > 0 ? 4 : 2) * LAP_EST;
-        wet.push({ t: tc, wetness: w0 }, { t: tc + ramp, wetness: w1 });
+        // 5초마다 점을 남긴다: 화면은 6초 늦게 그리므로 늘 다음 점을 갖고 있다
+        wet.push({ t: tc, wetness: w0 });
+        for (let x = WET_STEP; x < ramp; x += WET_STEP) wet.push({ t: tc + x, wetness: Math.round((w0 + ((w1 - w0) * x) / ramp) * 1000) / 1000 });
+        wet.push({ t: tc + ramp, wetness: w1 });
       }
       const w = wetness(now, w0, tc, w1, ramp);
       const lapsLeft = pub.laps - lap;
