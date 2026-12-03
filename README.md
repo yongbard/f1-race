@@ -84,5 +84,5 @@ npm run build       화면 빌드 → dist/
 
 - 로컬: C:\Users\USER\Desktop\yongbeom\f1_race_261203
 - 화면: https://yongbard.github.io/f1-race/ (레포 yongbard/f1-race, main push 때 Actions 가 시험·빌드·배포, 레포 변수 VITE_SERVER_URL)
-- 서버: Cloudflare Workers·Durable Objects (아직 배포 전)
+- 서버: https://f1-race.dydqkem.workers.dev (웹소켓 wss://f1-race.dydqkem.workers.dev/ws, Cloudflare 계정 dydqkem@gmail.com, 배포는 npx wrangler deploy)
 - 로그인: Supabase Auth (2단계)
