@@ -3,8 +3,8 @@ import type { RoundPublic } from '../sim/round';
 import type { Odds } from '../sim/odds';
 import type { TimelineSlice } from '../sim/slice';
 
-export const DELAY_MS = 6000; // 화면은 서버 시각보다 이만큼 늦게 그린다
-export const SYNC_MS = 5000; // 동기화 간격
+export const DELAY_MS = 12000; // 화면은 서버 시각보다 이만큼 늦게 그린다 (동기화 간격 + 구간 하나 + 왕복 여유)
+export const SYNC_MS = 3000; // 동기화 간격 (웹소켓 메시지 20개 = 요청 1번)
 
 export type ClientMsg = {
   t: 'sync';

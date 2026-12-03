@@ -9,6 +9,7 @@ import { makeRound, type RoundPublic, type RoundSecret } from '../sim/round';
 import { runRace } from '../sim/race';
 import { newAcc, oddsChunk, finalizeOdds, ODDS_CHUNK, ODDS_RUNS, type OddsAcc } from '../sim/odds';
 import type { ClientMsg } from '../shared/protocol';
+import { SCHEMA, Q_RECENT, Q_PENDING } from './schema';
 
 const BOOST = new Array(11).fill(0); // 팀 후원은 3단계
 const KEEP_ROUNDS = 1008; // 7일
@@ -21,14 +22,14 @@ export class Paddock extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
-    this.sql.exec(`CREATE TABLE IF NOT EXISTS rounds(
-      round INTEGER PRIMARY KEY, status TEXT NOT NULL, pub TEXT NOT NULL, secret TEXT NOT NULL,
-      pub_seed INTEGER NOT NULL, odds_acc TEXT, odds TEXT, race_seed INTEGER, timeline TEXT)`);
+    for (const q of SCHEMA) this.sql.exec(q);
   }
 
   private statuses(now: number): Map<number, Status> {
-    const rows = this.sql.exec<{ round: number; status: Status }>(
-      'SELECT round, status FROM rounds WHERE status != ? OR round >= ?', 'raced', roundAt(now)).toArray();
+    const rows = [
+      ...this.sql.exec<{ round: number; status: Status }>(Q_RECENT, roundAt(now)),
+      ...this.sql.exec<{ round: number; status: Status }>(Q_PENDING),
+    ];
     return new Map(rows.map((r) => [r.round, r.status]));
   }
 

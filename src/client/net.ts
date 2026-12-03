@@ -5,6 +5,8 @@ import { updateOffset } from './clock';
 import type { RoundPublic } from '../sim/round';
 import type { Odds } from '../sim/odds';
 
+const STALE_MS = SYNC_MS * 2 + 1000; // 이만큼 답이 없으면 다시 붙는다
+
 export interface Full {
   round: number;
   startAt: number;
@@ -28,12 +30,13 @@ export class Net {
   private sentAt = 0;
   private timer: number | undefined;
   private closed = false;
+  private lastMsg = 0; // 마지막으로 답을 받은 시각
   connected = false;
 
   constructor(private url: string, private onState: (s: State) => void) {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) return;
-      if (this.ws?.readyState === WebSocket.OPEN) this.sync();
+      if (this.ws?.readyState === WebSocket.OPEN && !this.stale()) this.sync();
       else this.reconnectNow();
     });
     this.connect();
@@ -52,23 +55,40 @@ export class Net {
   private connect(): void {
     const ws = new WebSocket(this.url);
     this.ws = ws;
+    // 옛 소켓의 알림은 무시한다 (새 소켓의 타이머를 끄지 않게)
     ws.onopen = () => {
+      if (this.ws !== ws) return;
       this.connected = true;
+      this.lastMsg = Date.now();
       this.sync();
       clearInterval(this.timer);
-      this.timer = window.setInterval(() => !document.hidden && this.sync(), SYNC_MS);
+      this.timer = window.setInterval(() => {
+        if (document.hidden) return;
+        if (this.stale()) this.reconnectNow(); // 열린 채로 죽은 소켓
+        else this.sync();
+      }, SYNC_MS);
     };
-    ws.onmessage = (e) => this.receive(JSON.parse(String(e.data)) as ServerMsg);
+    ws.onmessage = (e) => {
+      if (this.ws !== ws) return;
+      this.lastMsg = Date.now();
+      this.receive(JSON.parse(String(e.data)) as ServerMsg);
+    };
     ws.onclose = () => {
+      if (this.ws !== ws || this.closed) return;
       this.connected = false;
       clearInterval(this.timer);
-      if (this.ws !== ws || this.closed) return;
       setTimeout(() => this.ws === ws && this.connect(), this.backoff);
       this.backoff = Math.min(this.backoff * 2, 30_000);
     };
   }
 
+  private stale(): boolean {
+    return Date.now() - this.lastMsg > STALE_MS;
+  }
+
   private reconnectNow(): void {
+    clearInterval(this.timer);
+    this.connected = false;
     this.backoff = 1000;
     const old = this.ws;
     this.ws = null;
@@ -79,8 +99,9 @@ export class Net {
   private sync(): void {
     const known = [...this.info].filter(([, v]) => v.odds).map(([k]) => k);
     const msg: ClientMsg = { t: 'sync', have: this.race?.upTo ?? -1, known };
+    if (this.ws?.readyState !== WebSocket.OPEN) return;
     this.sentAt = Date.now();
-    this.ws?.send(JSON.stringify(msg));
+    this.ws.send(JSON.stringify(msg));
   }
 
   private full(v: RoundView): Full {

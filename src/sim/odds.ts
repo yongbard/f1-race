@@ -7,8 +7,8 @@ import { runRace } from './race';
 export const EDGE = 0.1; // 집 몫
 export const ODDS_MIN = 1.01;
 export const ODDS_MAX = 100;
-export const ODDS_RUNS = 400;
-export const ODDS_CHUNK = 4; // 한 알람에서 돌리는 횟수 (Task 4 측정)
+export const ODDS_RUNS = 300;
+export const ODDS_CHUNK = 2; // 한 알람에서 돌리는 횟수 (측정 p99 2.8ms, 10ms 한도의 여유)
 
 const N = 22;
 

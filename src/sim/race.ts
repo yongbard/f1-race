@@ -33,6 +33,7 @@ const LAP_EST = 25; // 날씨 변화·세이프티카 길이 계산용 바퀴 �
 const HOLD = 0.3; // 추월 실패 때 앞차와의 간격
 const SC_GAP = 0.4;
 const WET_STEP = 5;
+const FREE_PASS = 1;
 
 function wetness(x: number, w0: number, tc: number, w1: number, ramp: number): number {
   if (tc < 0 || x <= tc) return w0;
@@ -148,8 +149,9 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
     let arrive = now + seg;
     const ahead = lastAt[nb];
     if (ahead > -Infinity) {
-      if (underSc) arrive = Math.max(ahead + SC_GAP, now + SC_SEG * 0.6);
-      else if (arrive < ahead + HOLD) {
+      if (underSc) arrive = ahead > now + SC_SEG + FREE_PASS ? now + SC_SEG : Math.max(ahead + SC_GAP, now + SC_SEG * 0.6);
+      // 앞차보다 1초 넘게 빠르면 앞차는 피트·사고로 느려진 것: 다툼 없이 지나간다
+      else if (arrive < ahead + HOLD && arrive > ahead - FREE_PASS) {
         const pass = tu.passBase + 0.3 * ctx.straight + 0.5 * Math.min(1, ahead + HOLD - arrive);
         if (rng.next() >= pass) arrive = ahead + HOLD;
       }

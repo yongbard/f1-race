@@ -43,11 +43,12 @@ f1_race_261203/
     │   ├── track.ts      코스 생성 (닫힌 곡선 64점, 구간 8개의 직선 정도)
     │   ├── round.ts      회차 준비: 날씨, 숨은 값, 예선, 구간 시간 계산(paceOf)
     │   ├── race.ts       경기 시뮬레이션 → 타임라인 (타이어, 피트, 비, 리타이어, 세이프티카)
-    │   ├── odds.ts       배당: 숨은 값을 새로 뽑아 400번 미리 돌림, 집 몫 10%, 한 알람에 4번
+    │   ├── odds.ts       배당: 숨은 값을 새로 뽑아 300번 미리 돌림, 집 몫 10%, 한 알람에 2번
     │   └── slice.ts      타임라인 자르기(서버)·이어 붙이기(화면)
-    ├── shared/protocol.ts   서버 ↔ 화면 메시지, DELAY_MS 6초, SYNC_MS 5초
+    ├── shared/protocol.ts   서버 ↔ 화면 메시지, DELAY_MS 12초, SYNC_MS 3초
     ├── server/      Cloudflare Worker·Durable Object
     │   ├── cycle.ts      다음에 할 일 정하기 (준비 → 배당 → 출발 때 경기, 늦게 깨면 따라잡기)
+    │   ├── schema.ts     SQLite 표·색인·쿼리 (알람마다 표 전체를 읽지 않게)
     │   ├── view.ts       sync 에 줄 답 (경과 시각까지만)
     │   ├── paddock.ts    Durable Object "패독": 알람 한 번에 일 하나, SQLite rounds 표, 웹소켓
     │   ├── worker.ts     Worker 입구 (/ws, /health, 10분 cron)
@@ -55,8 +56,8 @@ f1_race_261203/
     ├── client/      화면
     │   ├── clock.ts      서버 시각 맞추기
     │   ├── playback.ts   t 초의 차 상태(거리, 순위, 선두와 차, 타이어, 피트)
-    │   ├── net.ts        웹소켓: 5초마다 sync, 이어 붙이기, 다시 붙기
-    │   ├── index.html, main.ts, style.css   화면 (서버 시각보다 6초 늦게, 30fps)
+    │   ├── net.ts        웹소켓: 3초마다 sync, 이어 붙이기, 답이 11초 없으면 다시 붙기
+    │   ├── index.html, main.ts, style.css   화면 (서버 시각보다 12초 늦게, 30fps)
     │   ├── draw/         sprites.ts(도트 차), side.ts(옆 중계), minimap.ts(미니맵), chase.ts(뒤에서 따라가기), podium.ts(시상대)
     │   ├── ui/           board.ts(순위표, 📷), next.ts(베팅 탭: 다음 경기·배당), tabs.ts(순위/베팅)
     └── tools/
