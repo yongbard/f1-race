@@ -47,7 +47,10 @@ f1_race_261203/
     │   ├── race.ts       경기 시뮬레이션 → 타임라인 (타이어, 피트, 비, 리타이어, 세이프티카)
     │   ├── odds.ts       배당: 숨은 값을 새로 뽑아 300번 미리 돌림, 집 몫 10%, 한 알람에 2번
     │   └── slice.ts      타임라인 자르기(서버)·이어 붙이기(화면)
-    ├── shared/protocol.ts   서버 ↔ 화면 메시지, DELAY_MS 12초, SYNC_MS 3초
+    ├── shared/
+    │   ├── protocol.ts   서버 ↔ 화면 메시지, DELAY_MS 12초, SYNC_MS 3초
+    │   ├── economy.ts    돈·시간 규칙: 시즌(1008회차), 매시간 지급, 베팅 한도·검사, 배당금, 챔피언십 점수
+    │   └── loginid.ts    아이디 규칙(영문 소문자·숫자 4 ~ 16자), 가짜 이메일 ↔ 이름
     ├── server/      Cloudflare Worker·Durable Object
     │   ├── cycle.ts      다음에 할 일 정하기 (준비 → 배당 → 출발 때 경기, 늦게 깨면 따라잡기)
     │   ├── schema.ts     SQLite 표·색인·쿼리 (알람마다 표 전체를 읽지 않게)
