@@ -30,6 +30,7 @@
 f1_race_261203/
 ├── README.md, HISTORY.md, .gitignore
 ├── package.json, tsconfig.json, vite.config.ts   화면 빌드(root src/client, base /f1-race/)와 시험 설정
+├── wrangler.jsonc   Cloudflare Worker·Durable Object 설정 (이름 f1-race)
 ├── docs/            설계·계획
 ├── conversations/   대화 요약({날짜}.md), 원문(raw/)
 ├── logs/            실행 로그, 화면 확인 사진 (git 제외)
@@ -47,10 +48,14 @@ f1_race_261203/
     ├── shared/protocol.ts   서버 ↔ 화면 메시지, DELAY_MS 6초, SYNC_MS 5초
     ├── server/      Cloudflare Worker·Durable Object
     │   ├── cycle.ts      다음에 할 일 정하기 (준비 → 배당 → 출발 때 경기, 늦게 깨면 따라잡기)
-    │   └── view.ts       sync 에 줄 답 (경과 시각까지만)
+    │   ├── view.ts       sync 에 줄 답 (경과 시각까지만)
+    │   ├── paddock.ts    Durable Object "패독": 알람 한 번에 일 하나, SQLite rounds 표, 웹소켓
+    │   ├── worker.ts     Worker 입구 (/ws, /health, 10분 cron)
+    │   ├── tsconfig.json Workers 타입용 (worker-configuration.d.ts 는 npx wrangler types 로 만듦)
     ├── client/      화면
     └── tools/
-        └── bench.ts      한 알람 일의 CPU 측정 (npm run bench)
+        ├── bench.ts      한 알람 일의 CPU 측정 (npm run bench)
+        └── smoke.ts      서버 확인: sync 두 번 (npm run smoke [-- 주소])
 ```
 
 ## 실행
@@ -62,6 +67,8 @@ npm install
 npm test            시험 (vitest)
 npm run typecheck   타입 검사
 npm run bench       CPU 측정 (한 알람 일, 목표 p99 4ms 이하)
+npm run dev:server  로컬 서버 (wrangler dev, http://127.0.0.1:8787)
+npm run smoke       로컬 서버 확인
 ```
 
 ## 경로

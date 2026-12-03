@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "f1-race",
+  "main": "src/server/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [{ "name": "PADDOCK", "class_name": "Paddock" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Paddock"] }],
+  // 알람이 빠져도 10분마다 패독을 깨운다
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "observability": { "enabled": true }
+}
