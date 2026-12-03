@@ -87,3 +87,22 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
 .ink-btn { padding: 12px; background: var(--accent); border-radius: 4px; }
 .ink-btn:disabled { opacity: 0.5; }
 .plain-btn { padding: 12px; background: #26262e; border-radius: 4px; }
+
+/* 내가 건 드라이버, 베팅 창, 알림 */
+.row.mine { box-shadow: inset 3px 0 0 var(--mine); }
+.panel .row.pick { cursor: pointer; }
+.panel .row.pick:active { background: #26262e; }
+.panel .row.mine { padding-left: 8px; }
+.bet-btn:not([disabled]) { color: var(--text); background: var(--accent); }
+.sheet h2 .swatch { display: inline-block; width: 6px; height: 14px; vertical-align: -2px; }
+.sheet h2 .team, .sheet .dim { color: var(--dim); font-size: 11px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.chip { padding: 8px 10px; background: #26262e; border-radius: 3px; }
+.chip.on { background: var(--mine); color: #111; }
+.chip:disabled { opacity: 0.35; }
+.rivals { display: flex; flex-wrap: wrap; gap: 6px; max-height: 160px; overflow-y: auto; }
+.rivals[hidden] { display: none; }
+.rivals p { width: 100%; }
+.preview { margin: 8px 0 4px; color: var(--mine); }
+.toast { position: fixed; left: 50%; top: calc(40px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 10;
+  max-width: 440px; padding: 8px 12px; background: var(--mine); color: #111; font-size: 12px; border-radius: 3px; }

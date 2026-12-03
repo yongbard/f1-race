@@ -117,6 +117,11 @@ export class Net {
     });
   }
 
+  /** 내 돈이 바뀌었을 때 바로 받기 */
+  refresh(): void {
+    this.sync();
+  }
+
   /** 로그인·로그아웃·토큰 갱신 뒤 서버에 다시 알리고 바로 sync */
   reauth(): void {
     if (this.ws) void this.authThenSync(this.ws, true);

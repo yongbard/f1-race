@@ -13,12 +13,14 @@ import { initTabs, type Tab } from './ui/tabs';
 import { renderNext, courseText, countdown, WEATHER } from './ui/next';
 import { makeAuth } from './auth';
 import { openLogin, loginOnStart } from './ui/login';
+import { openBetSheet } from './ui/betsheet';
+import { settledNow } from './settle';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const main = $<HTMLCanvasElement>('main').getContext('2d')!;
 const mini = $<HTMLCanvasElement>('mini').getContext('2d')!;
 const hudLeft = $('hud-left'), hudRight = $('hud-right'), camtag = $('camtag'), camicon = $('camicon');
-const board = $('board'), bet = $('bet'), moneyBtn = $<HTMLButtonElement>('money');
+const board = $('board'), bet = $('bet'), moneyBtn = $<HTMLButtonElement>('money'), toastEl = $('toast');
 
 const url = import.meta.env.VITE_SERVER_URL ?? 'ws://127.0.0.1:8787/ws';
 let state: State | null = null;
@@ -30,6 +32,8 @@ let frame = 0;
 const auth = makeAuth();
 const net = new Net(url, (s) => {
   if (state && s.cur.round !== state.cur.round) prev = state.cur;
+  const done = state?.me && s.me ? settledNow(state.me.bets, s.me.bets) : null;
+  if (done) toast(`R#${done.round} 정산 ${done.paid ? '+' + done.paid.toLocaleString('ko-KR') : '0'} (건 돈 ${done.staked.toLocaleString('ko-KR')})`);
   state = s;
   renderMoney();
 }, () => auth?.token() ?? Promise.resolve(null));
@@ -51,11 +55,44 @@ moneyBtn.onclick = () => {
 };
 renderMoney();
 
+let toastTimer: number | undefined;
+function toast(text: string) {
+  toastEl.textContent = text;
+  toastEl.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (toastEl.hidden = true), 3000);
+}
+
+// 베팅 탭에 넘기는 것: 내 정보, 드라이버를 누르면 베팅 창
+function nextCtx() {
+  return {
+    me: state?.me ?? null,
+    canLogin: !!auth,
+    onLogin: () => auth && openLogin(auth),
+    onPick: (car: number) => {
+      const next = nextOf(phaseAt(net.serverNow() - DELAY_MS).round);
+      const me = state?.me;
+      if (!next?.odds || !me) return;
+      openBetSheet({
+        round: next.round, car, odds: next.odds, money: me.money,
+        usedStake: me.bets.filter((b) => b.round === next.round).reduce((a, b) => a + b.stake, 0),
+        place: (b) => net.request({ t: 'bet', bet: b }).then((r) => (r.ok && net.refresh(), r)),
+        onPlaced: toast,
+      });
+    },
+  };
+}
+
+// 화면에 보이는 회차에 내가 건 드라이버
+function mineIn(round: number): Set<number> {
+  return new Set(state?.me?.bets.filter((b) => b.round === round).map((b) => b.car) ?? []);
+}
+
 initTabs($('tabs'), (t) => {
   tab = t;
   board.hidden = t !== 'board';
   bet.hidden = t !== 'bet';
-  if (t === 'bet') renderNext(bet, nextOf(phaseAt(net.serverNow() - DELAY_MS).round), net.serverNow());
+  if (t === 'bet') renderNext(bet, nextOf(phaseAt(net.serverNow() - DELAY_MS).round), net.serverNow(), nextCtx());
 });
 
 function setCam(car: number | null) {
@@ -82,7 +119,7 @@ function tick() {
   const ph = phaseAt(net.serverNow() - DELAY_MS);
   const r = shown(ph.round);
   const next = nextOf(ph.round);
-  if (tab === 'bet' && frame % 30 === 1) renderNext(bet, next, net.serverNow());
+  if (tab === 'bet' && frame % 30 === 1) renderNext(bet, next, net.serverNow(), nextCtx());
   if (!r?.pub || !r.race) {
     hudLeft.textContent = net.full ? '자리가 꽉 찼어요 · 잠시 뒤 다시 연결' : net.connected ? '경기 준비 중…' : '연결 중…';
     hudRight.textContent = '';
@@ -110,12 +147,12 @@ function tick() {
     const focus = cam !== null && states.some((s) => s.car === cam && !s.retired) ? cam : null;
     if (focus === null) drawSide(main, states, wet, frame, null, slow);
     else drawChase(main, r.pub.track, states, focus, wet, frame);
-    drawMinimap(mini, r.pub.track, states, cam);
+    drawMinimap(mini, r.pub.track, states, cam, mineIn(r.round));
     camicon.textContent = focus === null ? '📺' : '📷';
     camtag.textContent = focus === null ? '중계' : '따라가기';
   }
   if (tab === 'board' && frame % 15 === 1)
-    renderBoard(board, states, cam, (car) => { setCam(car); renderBoard(board, states, cam, setCam); });
+    renderBoard(board, states, cam, (car) => { setCam(car); renderBoard(board, states, cam, setCam, mineIn(r.round)); }, mineIn(r.round));
 }
 
 let last = 0;

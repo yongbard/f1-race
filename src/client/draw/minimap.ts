@@ -1,4 +1,4 @@
-// 위에서 본 미니맵 (160×140): 코스 모양과 모든 차.
+// 위에서 본 미니맵 (160×140): 코스 모양과 모든 차. 내가 건 차는 노란 테두리, 따라가는 차는 노란 네모.
 import { DRIVERS, TEAMS } from '../../sim/grid';
 import type { Track } from '../../sim/track';
 import type { CarState } from '../playback';
@@ -14,7 +14,7 @@ function pointAt(track: Track, dist: number): [number, number] {
   return px([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
 }
 
-export function drawMinimap(c: CanvasRenderingContext2D, track: Track, states: CarState[], highlight: number | null): void {
+export function drawMinimap(c: CanvasRenderingContext2D, track: Track, states: CarState[], highlight: number | null, mine: Set<number> = new Set()): void {
   c.fillStyle = '#1f3d1a';
   c.fillRect(0, 0, W, H);
   c.lineJoin = 'round';
@@ -34,7 +34,7 @@ export function drawMinimap(c: CanvasRenderingContext2D, track: Track, states: C
   for (const s of [...states].reverse()) {
     if (s.retired) continue;
     const [x, y] = pointAt(track, Math.max(0, s.dist));
-    c.fillStyle = '#000'; c.fillRect((x | 0) - 4, (y | 0) - 4, 8, 8);
+    c.fillStyle = mine.has(s.car) ? '#ffd166' : '#000'; c.fillRect((x | 0) - 4, (y | 0) - 4, 8, 8);
     c.fillStyle = TEAMS[DRIVERS[s.car].team].color; c.fillRect((x | 0) - 3, (y | 0) - 3, 6, 6);
     if (s.car === highlight) {
       c.strokeStyle = '#ffd166';

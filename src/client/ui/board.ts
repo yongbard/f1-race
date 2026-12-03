@@ -1,4 +1,4 @@
-// 순위표: 순위, 팀 색, 약칭 + 팀, 타이어, 선두와 차, 📷.
+// 순위표: 순위, 팀 색, 약칭 + 팀, 타이어, 선두와 차, 📷. 내가 건 드라이버는 노란 줄.
 import { DRIVERS, TEAMS } from '../../sim/grid';
 import type { CarState } from '../playback';
 
@@ -10,13 +10,13 @@ function gapText(s: CarState): string {
   return s.gap === null ? '' : '+' + s.gap.toFixed(1) + 's';
 }
 
-export function renderBoard(el: HTMLElement, states: CarState[], cam: number | null, onCam: (car: number | null) => void): void {
+export function renderBoard(el: HTMLElement, states: CarState[], cam: number | null, onCam: (car: number | null) => void, mine: Set<number> = new Set()): void {
   el.innerHTML = states
     .map((s) => {
       const d = DRIVERS[s.car], t = TEAMS[d.team];
       const pit = s.inPit ? ' <span class="pit">PIT</span>' : '';
       return (
-        `<div class="row${s.retired ? ' out' : ''}">` +
+        `<div class="row${s.retired ? ' out' : ''}${mine.has(s.car) ? ' mine' : ''}">` +
         `<span class="pos">P${s.pos}</span><span class="bar" style="background:${t.color}"></span>` +
         `<span class="name">${d.code} <span class="team">${t.name}</span>${pit}</span>` +
         `<span class="tyre" style="border-color:${TYRE[s.tyre]}">${s.tyre}</span>` +
