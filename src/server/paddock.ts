@@ -154,6 +154,13 @@ export class Paddock extends DurableObject<Env> {
       this.meCache.delete(a.uid!);
       return reply(err ? { ok: false, code: err } : { ok: true });
     }
+    if (msg.t === 'cancel') {
+      const gate = betGate(a, now);
+      if (gate) return reply({ ok: false, code: gate });
+      const err = this.ctx.storage.transactionSync(() => L.cancelBet(this.db, a.uid!, msg.bet, now));
+      this.meCache.delete(a.uid!);
+      return reply(err ? { ok: false, code: err } : { ok: true });
+    }
     if (msg.t !== 'info') {
       // 돈이 움직이는 일: 로그인·만료를 보고 한 트랜잭션으로
       const gate = betGate(a, now);

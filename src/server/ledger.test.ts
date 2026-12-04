@@ -62,6 +62,29 @@ test('연달아 걸어도 돈과 한도를 넘지 않는다', () => {
   expect(L.meView(db, 'u1', 601)!.bets.map((b) => [b.stake, b.odds, b.payout])).toEqual([[200, 3, null], [100, 3, null]]);
 });
 
+// ---- 4단계: 베팅 취소 ----
+const betId = () => (raw.prepare('SELECT max(id) AS id FROM bets').get() as { id: number }).id;
+test('출발 전 취소: 돈이 돌아오고 줄이 없어지고 한도를 다시 쓴다', () => {
+  L.placeBet(db, 'u1', bet({ stake: 300 }), NOW, odds);
+  expect(L.placeBet(db, 'u1', bet({ stake: 10 }), NOW, odds)).toBe('limit');
+  expect(L.cancelBet(db, 'u1', betId(), NOW)).toBeNull();
+  expect(money('u1')).toBe(1000);
+  expect(one('SELECT count(*) AS n FROM bets')).toEqual({ n: 0 });
+  expect(L.placeBet(db, 'u1', bet({ stake: 300 }), NOW, odds)).toBeNull();
+});
+test('출발한 뒤에는 취소 안 됨, 남의 베팅·없는 베팅은 bad, 정지면 banned', () => {
+  L.placeBet(db, 'u1', bet(), NOW, odds);
+  const id = betId();
+  expect(L.cancelBet(db, 'u1', id, roundStart(601))).toBe('closed');
+  L.ensurePlayer(db, 'u2', 'efgh2', NOW);
+  expect(L.cancelBet(db, 'u2', id, NOW)).toBe('bad');
+  expect(L.cancelBet(db, 'u1', id + 99, NOW)).toBe('bad');
+  expect(L.cancelBet(db, 'ghost', id, NOW)).toBe('login');
+  raw.exec("UPDATE players SET banned = 1 WHERE uid = 'u1'");
+  expect(L.cancelBet(db, 'u1', id, NOW)).toBe('banned');
+  expect(money('u1')).toBe(900);
+});
+
 test('정산: 맞힌 것만 돈이 들어오고 점수가 쌓인다', () => {
   L.placeBet(db, 'u1', bet({ car: 4 }), NOW, odds); // 우승 맞힘 → 300
   L.placeBet(db, 'u1', bet({ car: 7 }), NOW, odds); // 틀림

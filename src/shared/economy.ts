@@ -36,7 +36,7 @@ export function grantCount(fromHour: number, toHour: number): number {
 
 export type BetKind = 'win' | 'top3' | 'h2h';
 export interface BetInput { round: number; kind: BetKind; car: number; other: number | null; stake: number }
-export type BetError = 'login' | 'auth' | 'opener' | 'closed' | 'busy' | 'bad' | 'small' | 'count' | 'limit' | 'money';
+export type BetError = 'login' | 'auth' | 'opener' | 'closed' | 'busy' | 'bad' | 'small' | 'count' | 'limit' | 'money' | 'banned';
 export interface BetCtx { now: number; odds: Odds | null; money: number; roundStake: number; roundCount: number }
 
 const isCar = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < N;

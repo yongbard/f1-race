@@ -18,6 +18,7 @@ export type ClientMsg =
     }
   | { t: 'auth'; id: number; token: string } // token '' 이면 로그아웃(비회원으로)
   | { t: 'bet'; id: number; bet: BetInput }
+  | { t: 'cancel'; id: number; bet: number } // 내 베팅 번호, 출발 전만
   | { t: 'info'; id: number; what: InfoWhat }
   | { t: 'sponsor'; id: number; team: number; amount: number }
   | { t: 'intel'; id: number; round: number; what: IntelWhat } // 답 data 는 IntelData (이미 샀으면 무료로 다시)
@@ -82,4 +83,4 @@ export interface SponsorInfo {
   teams: { team: number; total: number; boost: number; rank: number; mult: number; top: { name: string; look: Look; amount: number }[] }[];
   mine: { team: number; amount: number; weight: number }[];
 }
-export type SpendError = 'login' | 'auth' | 'bad' | 'small' | 'money' | 'closed' | 'opener' | 'owned';
+export type SpendError = 'login' | 'auth' | 'bad' | 'small' | 'money' | 'closed' | 'opener' | 'owned' | 'banned';

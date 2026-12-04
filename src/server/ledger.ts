@@ -56,6 +56,19 @@ export function placeBet(db: Db, uid: string, b: BetInput, now: number, odds: Od
   return null;
 }
 
+/** 출발 전 베팅 취소: 줄을 지우고 건 돈을 돌려준다 */
+export function cancelBet(db: Db, uid: string, betId: number, now: number): BetError | null {
+  const p = db.exec<{ banned: number }>('SELECT banned FROM players WHERE uid = ?', uid).toArray()[0];
+  if (!p) return 'login';
+  if (p.banned) return 'banned';
+  const b = db.exec<{ round: number; stake: number }>('SELECT round, stake FROM bets WHERE id = ? AND uid = ? AND payout IS NULL', betId, uid).toArray()[0];
+  if (!b) return 'bad';
+  if (now >= roundStart(b.round)) return 'closed';
+  db.exec('DELETE FROM bets WHERE id = ?', betId);
+  db.exec('UPDATE players SET money = money + ? WHERE uid = ?', b.stake, uid);
+  return null;
+}
+
 export const SETTLE_CHUNK = 150; // 한 알람에서 정산하는 베팅 수 (10ms 한도)
 
 export function settleRound(db: Db, round: number, tl: Timeline): void {

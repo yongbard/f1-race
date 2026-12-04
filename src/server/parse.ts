@@ -25,6 +25,7 @@ export function parse(message: string | ArrayBuffer): ClientMsg | null {
   if (m.t === 'info') return WHATS.includes(m.what) ? { t: 'info', id: m.id, what: m.what } : null;
   if (m.t === 'sponsor') return int(m.team) && typeof m.amount === 'number' ? { t: 'sponsor', id: m.id, team: m.team, amount: m.amount } : null;
   if (m.t === 'intel') return int(m.round) && INTEL_WHATS.includes(m.what) ? { t: 'intel', id: m.id, round: m.round, what: m.what } : null;
+  if (m.t === 'cancel') return int(m.bet) ? { t: 'cancel', id: m.id, bet: m.bet } : null;
   if (m.t === 'shop') return typeof m.item === 'string' ? { t: 'shop', id: m.id, item: m.item } : null;
   if (m.t === 'wear') {
     const l = m.look;

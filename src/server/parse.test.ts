@@ -44,3 +44,10 @@ test('새 메시지 모양', () => {
   expect(parse(j({ t: 'wear', id: 1 }))).toBeNull();
   expect(parse(j({ t: 'info', id: 1, what: 'sponsor' }))).toEqual({ t: 'info', id: 1, what: 'sponsor' });
 });
+
+test('cancel: 베팅 번호는 정수', () => {
+  expect(parse(j({ t: 'cancel', id: 1, bet: 42 }))).toEqual({ t: 'cancel', id: 1, bet: 42 });
+  expect(parse(j({ t: 'cancel', id: 1, bet: '42' }))).toBeNull();
+  expect(parse(j({ t: 'cancel', id: 1, bet: 4.2 }))).toBeNull();
+  expect(parse(j({ t: 'cancel', id: 1 }))).toBeNull();
+});
