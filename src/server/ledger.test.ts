@@ -50,16 +50,16 @@ test('없는 사람의 베팅은 login', () => {
 });
 
 test('연달아 걸어도 돈과 한도를 넘지 않는다', () => {
-  expect(L.placeBet(db, 'u1', bet({ stake: 300 }), NOW, odds)).toBeNull();
-  expect(L.placeBet(db, 'u1', bet({ stake: 300 }), NOW, odds)).toBe('limit');
   expect(L.placeBet(db, 'u1', bet({ stake: 200 }), NOW, odds)).toBeNull();
-  expect(money('u1')).toBe(500);
+  expect(L.placeBet(db, 'u1', bet({ stake: 200 }), NOW, odds)).toBe('limit'); // 한도 300
+  expect(L.placeBet(db, 'u1', bet({ stake: 100 }), NOW, odds)).toBeNull();
+  expect(money('u1')).toBe(700);
   L.ensurePlayer(db, 'u2', 'efgh2', NOW);
   raw.exec("UPDATE players SET money = 50 WHERE uid = 'u2'");
   expect(L.placeBet(db, 'u2', bet({ stake: 50 }), NOW, odds)).toBeNull();
   expect(L.placeBet(db, 'u2', bet({ stake: 10 }), NOW, odds)).toBe('money');
   expect(money('u2')).toBe(0);
-  expect(L.meView(db, 'u1', 601)!.bets.map((b) => [b.stake, b.odds, b.payout])).toEqual([[300, 3, null], [200, 3, null]]);
+  expect(L.meView(db, 'u1', 601)!.bets.map((b) => [b.stake, b.odds, b.payout])).toEqual([[200, 3, null], [100, 3, null]]);
 });
 
 test('정산: 맞힌 것만 돈이 들어오고 점수가 쌓인다', () => {
@@ -71,7 +71,7 @@ test('정산: 맞힌 것만 돈이 들어오고 점수가 쌓인다', () => {
   expect(money('u1')).toBe(700 + 400);
   expect(L.meView(db, 'u1', 601)!.bets.map((b) => b.payout)).toEqual([300, 0, 100]);
   expect(one('SELECT status FROM rounds WHERE round = 601')).toEqual({ status: 'settled' });
-  const info = L.seasonInfo(db, 0);
+  const info = L.seasonInfo(db, 1); // 회차 601 은 시즌 1 (하루 360회차)
   expect(info.drivers[0]).toEqual({ id: 4, pts: 25, wins: 1 });
   expect(info.teams.reduce((a, t) => a + t.pts, 0)).toBe(101);
   expect(info.teams.find((t) => t.id === DRIVERS[4].team)!.wins).toBe(1);
@@ -83,7 +83,7 @@ test('같은 회차를 두 번 정산해도 한 번만', () => {
   L.settleRound(db, 601, tl);
   L.settleRound(db, 601, tl);
   expect(money('u1')).toBe(1200);
-  expect(L.seasonInfo(db, 0).drivers[0]).toEqual({ id: 4, pts: 25, wins: 1 });
+  expect(L.seasonInfo(db, 1).drivers[0]).toEqual({ id: 4, pts: 25, wins: 1 });
 });
 
 test('매시간 지급', () => {
@@ -100,29 +100,29 @@ function seasonSetup() {
     L.ensurePlayer(db, uid, 'name' + uid, c);
     raw.prepare('UPDATE players SET money = ? WHERE uid = ?').run(m, uid);
   }
-  raw.exec("INSERT INTO standings VALUES (0, 'd', 5, 50, 2), (0, 'd', 6, 50, 1), (0, 't', 3, 80, 3), (0, 't', 1, 20, 0)");
+  raw.exec("INSERT INTO standings VALUES (1, 'd', 5, 50, 2), (1, 'd', 6, 50, 1), (1, 't', 3, 80, 3), (1, 't', 1, 20, 0)"); // 회차 600 = 시즌 1
 }
 
 test('시즌 마감: 1 ~ 3위와 챔피언이 전당에, 돈은 1000', () => {
   seasonSetup();
-  L.closeSeason(db, 0);
+  L.closeSeason(db, 1);
   expect(L.fameList(db)).toEqual([
-    { season: 0, kind: 'driver', rank: 1, who: '5', value: 50, look: null },
-    { season: 0, kind: 'money', rank: 1, who: 'namea', value: 5000, look: NOLOOK },
-    { season: 0, kind: 'money', rank: 2, who: 'nameb', value: 3000, look: NOLOOK },
-    { season: 0, kind: 'money', rank: 3, who: 'namec', value: 3000, look: NOLOOK },
-    { season: 0, kind: 'team', rank: 1, who: '3', value: 80, look: null },
+    { season: 1, kind: 'driver', rank: 1, who: '5', value: 50, look: null },
+    { season: 1, kind: 'money', rank: 1, who: 'namea', value: 5000, look: NOLOOK },
+    { season: 1, kind: 'money', rank: 2, who: 'nameb', value: 3000, look: NOLOOK },
+    { season: 1, kind: 'money', rank: 3, who: 'namec', value: 3000, look: NOLOOK },
+    { season: 1, kind: 'team', rank: 1, who: '3', value: 80, look: null },
   ]);
   expect(money('a')).toBe(1000);
   expect(money('d')).toBe(1000);
-  expect(L.readWorld(db, NOW).closedSeason).toBe(0);
+  expect(L.readWorld(db, NOW).closedSeason).toBe(1);
 });
 
 test('시즌 마감은 두 번 해도 한 번', () => {
   seasonSetup();
-  L.closeSeason(db, 0);
+  L.closeSeason(db, 1);
   raw.exec("UPDATE players SET money = 7000 WHERE uid = 'a'");
-  L.closeSeason(db, 0);
+  L.closeSeason(db, 1);
   expect(money('a')).toBe(7000);
   expect(L.fameList(db)).toHaveLength(5);
 });
@@ -135,10 +135,10 @@ test('meView 는 fromRound 이후 베팅만', () => {
 
 test('seasonInfo: 돈 순, 트로피는 지난 시즌 전당에서 센다', () => {
   seasonSetup();
-  L.closeSeason(db, 0);
+  L.closeSeason(db, 1);
   raw.exec("UPDATE players SET money = 2000 WHERE uid = 'c'");
-  const info = L.seasonInfo(db, 1);
-  expect(info.season).toBe(1);
+  const info = L.seasonInfo(db, 2);
+  expect(info.season).toBe(2);
   expect(info.players[0]).toEqual({ name: 'namec', look: NOLOOK, money: 2000, trophies: [0, 0, 1] });
   expect(info.players.find((p) => p.name === 'namea')!.trophies).toEqual([1, 0, 0]);
   expect(info.drivers).toEqual([]);
@@ -170,7 +170,7 @@ test('베팅이 많으면 여러 번에 나눠 정산한다', () => {
   L.settleRound(db, 601, tl); // 남은 150개가 마지막 몫
   expect(one("SELECT status FROM rounds WHERE round = 601")).toEqual({ status: 'settled' });
   expect(money('p0')).toBe(1000 - 150 + 15 * 30);
-  expect(L.seasonInfo(db, 0).drivers[0]).toEqual({ id: 4, pts: 25, wins: 1 }); // 점수는 한 번만
+  expect(L.seasonInfo(db, 1).drivers[0]).toEqual({ id: 4, pts: 25, wins: 1 }); // 점수는 한 번만
 });
 
 // ---- 3단계: 후원, 정보, 꾸미기 ----
@@ -209,7 +209,7 @@ test('출발한 회차나 다른 회차의 정보는 팔지 않는다', () => {
   expect(L.buyIntel(db, 'u1', 600, 'form', NOW, secret)).toEqual({ err: 'closed' });
   expect(L.buyIntel(db, 'u1', 602, 'form', NOW, secret)).toEqual({ err: 'closed' });
   expect(L.buyIntel(db, 'u1', 601, 'form', NOW, null)).toEqual({ err: 'closed' });
-  expect(L.buyIntel(db, 'u1', 1008, 'form', roundStart(1007) + 1000, secret)).toEqual({ err: 'opener' });
+  expect(L.buyIntel(db, 'u1', 720, 'form', roundStart(719) + 1000, secret)).toEqual({ err: 'opener' });
   expect(L.buyIntel(db, 'ghost', 601, 'form', NOW, secret)).toEqual({ err: 'login' });
   expect(money('u1')).toBe(1000);
   expect(count('intel')).toBe(0);

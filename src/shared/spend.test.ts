@@ -63,8 +63,8 @@ test('칭호 글', () => {
 
 test('정보 가격은 그 회차 베팅 한도에 비례 (최종전 10배)', () => {
   expect(S.intelPrice('form', 601)).toBe(S.INTEL_PRICE.form);
-  expect(S.intelPrice('form', 990)).toBe(S.INTEL_PRICE.form * 10);
-  expect(S.intelPrice('weather', 990 + 1008)).toBe(S.INTEL_PRICE.weather * 10);
+  expect(S.intelPrice('form', 315)).toBe(S.INTEL_PRICE.form * 10);
+  expect(S.intelPrice('weather', 315 + 360)).toBe(S.INTEL_PRICE.weather * 10);
 });
 
 test('hourWinners: 우승 수 1위 하나, 같으면 점수, 그래도 같으면 모두', () => {
