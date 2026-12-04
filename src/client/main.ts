@@ -5,6 +5,7 @@ import { RACE_SECONDS } from '../sim/race';
 import { Net, type Full, type State } from './net';
 import { carStates, wetAt, type CarState } from './playback';
 import { drawSide } from './draw/side';
+import { stepLanes, type LaneState } from './draw/lanes';
 import { drawMinimap } from './draw/minimap';
 import { drawChase } from './draw/chase';
 import { drawPodium } from './draw/podium';
@@ -40,6 +41,8 @@ let prev: Full | null = null; // 화면이 아직 지난 회차를 그리는 동
 let cam: number | null = null;
 let tab: Tab = 'board';
 let frame = 0;
+let lanes = new Map<number, LaneState>(); // 차마다 줄 (옆 화면·1인칭), 회차가 바뀌면 새로
+let lanesRound = -1;
 
 const auth = makeAuth();
 const net = new Net(url, (s) => {
@@ -276,6 +279,8 @@ function tick() {
   const t = Math.min(ph.elapsed / 1000, RACE_SECONDS);
   const states: CarState[] = carStates(r.pub, r.race, t);
   const wet = wetAt(r.race, t);
+  if (lanesRound !== r.round) { lanes = new Map(); lanesRound = r.round; }
+  lanes = stepLanes(lanes, states);
 
   if (ph.phase === 'podium' && r.race.finish) {
     // 시상: 시상대 + 최종 순위 + 미니맵에 다음 코스
@@ -292,7 +297,7 @@ function tick() {
     hudLeft.textContent = `${roundLabel(r.round)} · ${lap} / ${r.pub.laps}바퀴${slow ? ' · 안전차' : ''}`;
     hudRight.textContent = wet > 0.3 ? WEATHER.rain : WEATHER[r.pub.weather === 'rain' ? 'cloud' : r.pub.weather];
     const focus = cam !== null && states.some((s) => s.car === cam && !s.retired) ? cam : null;
-    if (focus === null) drawSide(main, states, wet, frame, null, slow);
+    if (focus === null) drawSide(main, states, lanes, wet, frame, null, slow);
     else drawChase(main, r.pub.track, states, focus, wet, frame);
     drawMinimap(mini, r.pub.track, states, cam, mineIn(r.round));
     camtag.textContent = focus === null ? '중계' : '따라가기';

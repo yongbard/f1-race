@@ -1,11 +1,14 @@
 // 옆에서 보는 경마식 중계 (320×192). 카메라 차를 오른쪽에 두고 거리 차이로 x 를 정한다.
+// 줄 4개(lanes.ts)를 쓰고, 추월하는 차는 옆 줄로 비켜 지나간다. 피트에 멈춘 차는 연석 아래 피트 줄에 선다.
 import { DRIVERS, TEAMS } from '../../sim/grid';
 import type { CarState } from '../playback';
 import { sideCar } from './sprites';
+import { placeSide, PIT_LANE, type LaneState } from './lanes';
 
 const W = 320, H = 192;
-const PX_PER_LAP = 2560;
-const ROAD = 84, LANE0 = 94, LANE = 26, KERB = 168;
+const ROAD = 84, LANE0 = 86, LANE = 18, KERB = 156, PIT_TOP = 161, PIT_Y = 164, GRASS = 180;
+/** 줄 위치(0 ~ 3 길, 4 피트, 사이 값은 옮기는 중) → 차 그림 y */
+const rowY = (y: number) => (y <= PIT_LANE - 1 ? LANE0 + y * LANE : LANE0 + (PIT_LANE - 1) * LANE + (y - (PIT_LANE - 1)) * (PIT_Y - LANE0 - (PIT_LANE - 1) * LANE));
 const SHIRT = ['#f4a261', '#e76f51', '#2a9d8f', '#e9c46a', '#f1f1f1', '#3b6fb6', '#c94f7c'];
 // 관중: 머리 1칸 + 몸 2칸, 세 줄
 const crowd = Array.from({ length: 150 }, (_, i) => [(i * 41) % W, 40 + ((i * 7) % 3) * 9 + ((i * 13) % 3), i % SHIRT.length]);
@@ -22,7 +25,7 @@ export function drawRain(c: CanvasRenderingContext2D, dx: number, dy: number): v
   }
 }
 
-export function drawSide(c: CanvasRenderingContext2D, states: CarState[], wet: number, frame: number, focus: number | null, slow: boolean): void {
+export function drawSide(c: CanvasRenderingContext2D, states: CarState[], lanes: Map<number, LaneState>, wet: number, frame: number, focus: number | null, slow: boolean): void {
   const run = states.filter((s) => !s.retired);
   if (!run.length) return;
   const cam = run.find((s) => s.car === focus) ?? run[0];
@@ -47,24 +50,35 @@ export function drawSide(c: CanvasRenderingContext2D, states: CarState[], wet: n
     c.fillStyle = '#d62828'; c.fillRect(x + 30, 72, 18, 10);
     c.fillStyle = '#ffcf3a'; c.fillRect(x + 34, 75, 10, 4);
   }
-  // 길: 아스팔트 결, 차선, 연석, 잔디
+  // 길: 아스팔트 결, 차선 4개, 연석, 피트 줄, 잔디
   c.fillStyle = wet > 0.3 ? '#3b4046' : '#454a50'; c.fillRect(0, ROAD - 2, W, KERB - ROAD + 2);
   c.fillStyle = wet > 0.3 ? '#353a40' : '#40454b';
-  for (let x = -scroll, k = 0; x < W; x += 12, k++) c.fillRect(x + ((k * 5) % 12), ROAD + 4 + ((k * 17) % 70), 2, 1);
+  for (let x = -scroll, k = 0; x < W; x += 12, k++) c.fillRect(x + ((k * 5) % 12), ROAD + 4 + ((k * 17) % 66), 2, 1);
   c.fillStyle = '#ddd';
-  for (let x = -scroll; x < W; x += 32) { c.fillRect(x, LANE0 + LANE - 6, 16, 2); c.fillRect(x, LANE0 + 2 * LANE - 6, 16, 2); }
+  for (let x = -scroll; x < W; x += 32) for (let k = 1; k < PIT_LANE; k++) c.fillRect(x, LANE0 + k * LANE - 4, 16, 1);
   for (let x = -scroll, k = 0; x < W; x += 16, k++) { c.fillStyle = k % 2 ? '#c1121f' : '#fff'; c.fillRect(x, KERB, 16, 5); }
-  c.fillStyle = '#2f6b2a'; c.fillRect(0, KERB + 5, W, H - KERB - 5);
+  c.fillStyle = '#34373c'; c.fillRect(0, PIT_TOP, W, GRASS - PIT_TOP); // 피트 줄
+  c.fillStyle = '#e9c46a';
+  for (let x = -scroll; x < W; x += 32) c.fillRect(x, PIT_TOP, 20, 1);
+  c.fillStyle = '#2f6b2a'; c.fillRect(0, GRASS, W, H - GRASS);
   c.fillStyle = '#37792f';
-  for (let x = -((scroll * 2) % 24); x < W; x += 24) c.fillRect(x, KERB + 10, 12, 3);
-  // 차: 뒤차부터 그려 앞차가 위에
-  for (const s of [...run].reverse()) {
-    const x = 260 - (cam.dist - s.dist) * PX_PER_LAP;
+  for (let x = -((scroll * 2) % 24); x < W; x += 24) c.fillRect(x, GRASS + 4, 12, 3);
+  // 차: 위 줄부터, 같은 줄은 뒤차부터 그려 아래·앞차가 위에
+  const byCar = new Map(run.map((s) => [s.car, s]));
+  const shown = placeSide(run, lanes, cam.dist, 260).sort((a, b) => a.y - b.y || a.x - b.x);
+  c.font = '11px Galmuri11, monospace';
+  for (const p of shown) {
+    const s = byCar.get(p.car)!, x = p.x;
     if (x < -32 || x > W) continue;
-    const y = LANE0 + ((s.pos - 1) % 3) * LANE;
+    const y = Math.round(rowY(p.y));
     c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect((x | 0) + 1, y + 10, 30, 2); // 그림자
     sideCar(c, x, y, TEAMS[DRIVERS[s.car].team].color);
-    if (!slow) {
+    if (s.inPit && s.pitLeft !== null) {
+      const label = `피트 ${s.pitLeft.toFixed(1)}초`;
+      c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect((x | 0) + 32, y, c.measureText(label).width + 6, 13);
+      c.fillStyle = '#ffcf3a'; c.fillText(label, (x | 0) + 35, y + 10);
+    }
+    if (!slow && !s.inPit) {
       c.fillStyle = 'rgba(200,200,220,.5)';
       for (let k = 0; k < 3; k++) c.fillRect(x - 4 - k * 4 - ((frame + k) % 3), y + 6, 3, 1);
     }
