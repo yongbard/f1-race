@@ -7,6 +7,8 @@ export interface Auth {
   /** 지금 토큰 (만료가 가까우면 supabase-js 가 새로 받아 준다), 로그인 안 했으면 null */
   token(): Promise<string | null>;
   name(): string | null;
+  /** 로그인한 사용자 번호 (관리자 지정용), 없으면 null */
+  uid(): Promise<string | null>;
   /** 로그인·로그아웃·토큰 갱신 */
   onChange(cb: () => void): void;
   signIn(id: string, pw: string): Promise<'ok' | 'wrong' | 'network'>;
@@ -23,6 +25,7 @@ function devAuth(start: string): Auth {
   return {
     token: async () => (id ? 'dev:' + id : null),
     name: () => id,
+    uid: async () => (id ? 'dev-' + id : null),
     onChange: (cb) => cbs.push(cb),
     signIn: async (v) => { set(v); return 'ok'; },
     signUp: async (v) => { set(v); return 'ok'; },
@@ -44,6 +47,7 @@ export function makeAuth(): Auth | null {
       return (await sb.auth.getSession()).data.session?.access_token ?? null;
     },
     name: () => nameOf(email),
+    uid: async () => (await sb.auth.getSession()).data.session?.user.id ?? null,
     onChange(cb) {
       sb.auth.onAuthStateChange((event, session) => {
         email = session?.user.email;

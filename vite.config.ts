@@ -7,6 +7,8 @@ export default defineConfig({
   build: {
     outDir: '../../dist',
     emptyOutDir: true,
+    // 관리자 페이지는 메뉴에 없는 별도 주소 (admin.html)
+    rollupOptions: { input: { main: 'src/client/index.html', admin: 'src/client/admin.html' } },
   },
   test: {
     globals: true,

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101014" />
+    <meta name="robots" content="noindex" />
+    <title>F1 경주 내기 관리</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="app panel admin">
+      <h2>관리</h2>
+      <p id="who" class="dim">연결 중…</p>
+      <button id="login" class="ink-btn small" hidden>로그인</button>
+      <div id="body" hidden>
+        <h3>서버 상태 <button class="plain-btn small" data-act="status">새로고침</button></h3>
+        <div id="status"></div>
+        <h3>공지</h3>
+        <input id="notice-text" class="line-input" maxlength="200" placeholder="모든 화면 위에 한 줄 (비우고 저장하면 끔)" />
+        <button class="plain-btn small" data-act="notice">저장</button>
+        <h3>사용자</h3>
+        <input id="q" class="line-input" maxlength="30" placeholder="이름 일부 (비우면 돈 많은 순 50명)" />
+        <button class="plain-btn small" data-act="users">찾기</button>
+        <div id="users"></div>
+        <h3>모두에게 돈 주기·빼기</h3>
+        <input id="all-amount" class="line-input" type="number" placeholder="금액 (빼려면 -)" />
+        <input id="all-reason" class="line-input" maxlength="100" placeholder="사유" />
+        <button class="plain-btn small" data-act="give-all">모두에게</button>
+        <h3>회차 무효 (정산 전 베팅을 모두 돌려줌)</h3>
+        <input id="void-round" class="line-input" type="number" placeholder="회차 번호 (서버 상태의 번호)" />
+        <button class="plain-btn small" data-act="void">무효</button>
+        <h3>관리자 기록 <button class="plain-btn small" data-act="log">새로고침</button></h3>
+        <div id="log"></div>
+        <h3 class="bad">전체 리셋</h3>
+        <p class="dim">돈·베팅·후원·칭호·명예의 전당이 모두 지워져요. 되돌릴 수 없어요.</p>
+        <input id="reset-text" class="line-input" placeholder="확인하려면 리셋 이라고 쓰세요" />
+        <button class="plain-btn small bad" data-act="reset">리셋</button>
+      </div>
+      <p id="msg" class="sheet-msg"></p>
+    </main>
+    <script type="module" src="./admin.ts"></script>
+  </body>
+</html>
