@@ -4,7 +4,7 @@ import { DRIVERS, TEAMS } from '../../sim/grid';
 import type { Track } from '../../sim/track';
 import type { CarState } from '../playback';
 import { rearCar } from './sprites';
-import { drawRain } from './side';
+import { drawRain, checker } from './side';
 import { PIT_LANE, type LaneState } from './lanes';
 
 const W = 320, H = 192, HZ = 76;
@@ -35,7 +35,7 @@ export function laneX(laneY: number, myY: number, half: number): number | null {
   return (laneY - myY) * 0.42 * half;
 }
 
-export function drawChase(c: CanvasRenderingContext2D, track: Track, states: CarState[], lanes: Map<number, LaneState>, focus: number, wet: number, frame: number): void {
+export function drawChase(c: CanvasRenderingContext2D, track: Track, states: CarState[], lanes: Map<number, LaneState>, focus: number, wet: number, frame: number, finishDist: number): void {
   const me = states.find((s) => s.car === focus);
   if (!me) return;
   const segs = track.straight.length;
@@ -66,6 +66,15 @@ export function drawChase(c: CanvasRenderingContext2D, track: Track, states: Car
     if (band) { c.fillStyle = '#d8d8d8'; c.fillRect((cx - p * 2) | 0, y, Math.max(1, (p * 4) | 0), 1); } // 가운데 점선
     rows.push([y, p, cx, half]);
   }
+  // 결승선: 남은 거리를 시간으로 바꿔 앞차처럼 원근
+  const fin = aheadPlace((finishDist - me.dist) * LAP_SEC);
+  if (fin && me.dist < finishDist) {
+    const r = rows[Math.min(rows.length - 1, (fin.depth * (rows.length - 1)) | 0)];
+    const h = Math.max(2, Math.round(fin.scale * 3));
+    c.globalAlpha = fin.alpha;
+    checker(c, r[2] - r[3], r[0] - h, r[3] * 2, h, Math.max(1, h / 2));
+    c.globalAlpha = 1;
+  }
   // 다른 차: 먼 것부터 그려 가까운 차가 위에. 내 차(깊이 1)도 같은 순서에 끼워 막 지나친 차는 내 차 위에 그린다
   const myY = lanes.get(me.car)?.y ?? 1.5;
   const others = states
@@ -89,7 +98,7 @@ export function drawChase(c: CanvasRenderingContext2D, track: Track, states: Car
       x += r[2];
       y = r[0];
     } else {
-      x = laneX(o!.laneY, myY, 158);
+      x = laneX(o!.laneY, myY, 280); // 옆 차는 내 차와 겹치지 않게 멀찍이 (한 줄 차이 약 118px)
       if (x === null || Math.abs(x) < 30) continue; // 같은 줄 뒤차는 내 차에 가려 안 보인다
       x += W / 2;
       y = H - 4 + (o!.depth - 1) * 160;

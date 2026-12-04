@@ -3,7 +3,7 @@
 import { DRIVERS, TEAMS } from '../../sim/grid';
 import type { CarState } from '../playback';
 import { sideCar } from './sprites';
-import { placeSide, PIT_LANE, type LaneState } from './lanes';
+import { placeSide, PIT_LANE, PX_PER_LAP, type LaneState } from './lanes';
 
 const W = 320, H = 192;
 const ROAD = 84, LANE0 = 86, LANE = 18, KERB = 156, PIT_TOP = 161, PIT_Y = 164, GRASS = 180;
@@ -25,7 +25,25 @@ export function drawRain(c: CanvasRenderingContext2D, dx: number, dy: number): v
   }
 }
 
-export function drawSide(c: CanvasRenderingContext2D, states: CarState[], lanes: Map<number, LaneState>, wet: number, frame: number, focus: number | null, slow: boolean): void {
+/** 체크무늬 (w×h, 칸 크기 k) */
+export function checker(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, k: number): void {
+  for (let j = 0; j * k < h; j++)
+    for (let i = 0; i * k < w; i++) {
+      c.fillStyle = (i + j) % 2 ? '#111' : '#f4f4f4';
+      c.fillRect((x + i * k) | 0, (y + j * k) | 0, Math.min(k, w - i * k), Math.min(k, h - j * k));
+    }
+}
+
+/** 화면 가운데 위 큰 글 띠 (우승자) */
+export function drawBanner(c: CanvasRenderingContext2D, text: string): void {
+  c.font = '16px Galmuri11, monospace';
+  const w = c.measureText(text).width + 28;
+  c.fillStyle = 'rgba(0,0,0,.75)'; c.fillRect((W - w) / 2, 36, w, 28);
+  checker(c, (W - w) / 2, 36, 8, 28, 4); checker(c, (W + w) / 2 - 8, 36, 8, 28, 4);
+  c.fillStyle = '#ffcf3a'; c.fillText(text, (W - w) / 2 + 14, 56);
+}
+
+export function drawSide(c: CanvasRenderingContext2D, states: CarState[], lanes: Map<number, LaneState>, wet: number, frame: number, focus: number | null, slow: boolean, finishDist: number): void {
   const run = states.filter((s) => !s.retired);
   if (!run.length) return;
   const cam = run.find((s) => s.car === focus) ?? run[0];
@@ -63,9 +81,19 @@ export function drawSide(c: CanvasRenderingContext2D, states: CarState[], lanes:
   c.fillStyle = '#2f6b2a'; c.fillRect(0, GRASS, W, H - GRASS);
   c.fillStyle = '#37792f';
   for (let x = -((scroll * 2) % 24); x < W; x += 24) c.fillRect(x, GRASS + 4, 12, 3);
+  // 결승 직전에는 카메라 차를 왼쪽으로 옮겨 결승선이 미리 보이게 (1초쯤에 걸쳐 부드럽게)
+  const camX = 260 - 90 * Math.min(1, Math.max(0, (cam.dist - (finishDist - 0.06)) / 0.03));
+  // 결승선과 깃발 (마지막 바퀴 끝)
+  const fx = camX - (cam.dist - finishDist) * PX_PER_LAP;
+  if (fx > -10 && fx < W) {
+    checker(c, fx, ROAD - 2, 8, KERB + 5 - ROAD + 2, 4);
+    c.fillStyle = '#ddd'; c.fillRect((fx | 0) + 3, 52, 1, 30); // 깃대
+    const wave = (frame >> 2) % 2;
+    checker(c, fx + 4, 52 + wave, 14, 9, 3);
+  }
   // 차: 위 줄부터, 같은 줄은 뒤차부터 그려 아래·앞차가 위에
   const byCar = new Map(run.map((s) => [s.car, s]));
-  const shown = placeSide(run, lanes, cam.dist, 260).sort((a, b) => a.y - b.y || a.x - b.x);
+  const shown = placeSide(run, lanes, cam.dist, camX).sort((a, b) => a.y - b.y || a.x - b.x);
   c.font = '11px Galmuri11, monospace';
   for (const p of shown) {
     const s = byCar.get(p.car)!, x = p.x;

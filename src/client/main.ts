@@ -4,7 +4,9 @@ import { phaseAt } from '../sim/schedule';
 import { RACE_SECONDS } from '../sim/race';
 import { Net, type Full, type State } from './net';
 import { carStates, wetAt, type CarState } from './playback';
-import { drawSide } from './draw/side';
+import { drawSide, drawBanner } from './draw/side';
+import { displayTime, leaderFinish, slowing, SLOW_AFTER } from './finish';
+import { DRIVERS } from '../sim/grid';
 import { stepLanes, type LaneState } from './draw/lanes';
 import { drawMinimap } from './draw/minimap';
 import { drawChase } from './draw/chase';
@@ -43,12 +45,18 @@ let tab: Tab = 'board';
 let frame = 0;
 let lanes = new Map<number, LaneState>(); // 차마다 줄 (옆 화면·1인칭), 회차가 바뀌면 새로
 let lanesRound = -1;
+let holdResult = false; // 결승 슬로모션·우승 띠를 보여 주는 동안 결과 알림을 미룬다
+const resultQueue: string[] = [];
 
 const auth = makeAuth();
 const net = new Net(url, (s) => {
   if (state && s.cur.round !== state.cur.round) prev = state.cur;
   const done = state?.me && s.me ? settledNow(state.me.bets, s.me.bets) : null;
-  if (done) toast(`${roundLabel(done.round)} 결과: ${done.paid ? won(done.paid) + ' 받았어요' : '못 맞혔어요'} (건 돈 ${won(done.staked)})`);
+  if (done) {
+    const msg = `${roundLabel(done.round)} 결과: ${done.paid ? won(done.paid) + ' 받았어요' : '못 맞혔어요'} (건 돈 ${won(done.staked)})`;
+    if (holdResult) resultQueue.push(msg); // 결승 장면이 끝난 뒤에 띄운다
+    else toast(msg);
+  }
   state = s;
   renderMoney();
   noticeEl.innerHTML = noticeHtml(s.notice);
@@ -276,13 +284,18 @@ function tick() {
     hudRight.textContent = '';
     return;
   }
-  const t = Math.min(ph.elapsed / 1000, RACE_SECONDS);
+  const real = ph.elapsed / 1000;
+  const tFin = leaderFinish(r.race);
+  const td = displayTime(real, tFin); // 결승 앞뒤는 느리게
+  const t = Math.min(td, RACE_SECONDS);
+  holdResult = tFin !== null && td < Math.min(RACE_SECONDS, tFin + SLOW_AFTER + 1.5);
+  if (!holdResult && resultQueue.length) toast(resultQueue.shift()!);
   const states: CarState[] = carStates(r.pub, r.race, t);
   const wet = wetAt(r.race, t);
   if (lanesRound !== r.round) { lanes = new Map(); lanesRound = r.round; }
   lanes = stepLanes(lanes, states);
 
-  if (ph.phase === 'podium' && r.race.finish) {
+  if (ph.phase === 'podium' && td >= RACE_SECONDS && r.race.finish) {
     // 시상: 시상대 + 최종 순위 + 미니맵에 다음 코스
     drawPodium(main, r.race.finish, frame);
     hudLeft.textContent = `${roundLabel(r.round)} 결과`;
@@ -297,8 +310,10 @@ function tick() {
     hudLeft.textContent = `${roundLabel(r.round)} · ${lap} / ${r.pub.laps}바퀴${slow ? ' · 안전차' : ''}`;
     hudRight.textContent = wet > 0.3 ? WEATHER.rain : WEATHER[r.pub.weather === 'rain' ? 'cloud' : r.pub.weather];
     const focus = cam !== null && states.some((s) => s.car === cam && !s.retired) ? cam : null;
-    if (focus === null) drawSide(main, states, lanes, wet, frame, null, slow);
-    else drawChase(main, r.pub.track, states, lanes, focus, wet, frame);
+    const slowMo = slowing(real, tFin);
+    if (focus === null) drawSide(main, states, lanes, wet, frame, null, slow || slowMo, r.pub.laps);
+    else drawChase(main, r.pub.track, states, lanes, focus, wet, frame, r.pub.laps);
+    if (tFin !== null && td >= tFin && td < tFin + SLOW_AFTER + 1.5) drawBanner(main, `우승 ${DRIVERS[states[0].car].ko}`);
     drawMinimap(mini, r.pub.track, states, cam, mineIn(r.round));
     camtag.textContent = focus === null ? '중계' : '따라가기';
   }
