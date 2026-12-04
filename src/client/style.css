@@ -119,3 +119,10 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
 .fame { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .fame b { font-weight: normal; }
 .fame p { margin-top: 4px; }
+
+/* 정보 탭 */
+.intel { margin: 10px 0 14px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.intel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.intel .row span:last-child { white-space: nowrap; }
+.odd.good { color: #7ce38b; }
+.odd.bad { color: #ff6b6b; }

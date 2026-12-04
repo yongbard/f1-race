@@ -16,13 +16,15 @@ import { openLogin, loginOnStart } from './ui/login';
 import { openBetSheet } from './ui/betsheet';
 import { settledNow } from './settle';
 import { renderMe } from './ui/me';
+import { renderIntel } from './ui/intel';
 import type { BetView, FameRow, SeasonInfo } from '../shared/protocol';
+import type { IntelWhat } from '../shared/spend';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const main = $<HTMLCanvasElement>('main').getContext('2d')!;
 const mini = $<HTMLCanvasElement>('mini').getContext('2d')!;
 const hudLeft = $('hud-left'), hudRight = $('hud-right'), camtag = $('camtag'), camicon = $('camicon');
-const board = $('board'), bet = $('bet'), mePanel = $('me'), moneyBtn = $<HTMLButtonElement>('money'), toastEl = $('toast');
+const board = $('board'), bet = $('bet'), intel = $('intel'), sponsorPanel = $('sponsor'), mePanel = $('me'), moneyBtn = $<HTMLButtonElement>('money'), toastEl = $('toast');
 
 const url = import.meta.env.VITE_SERVER_URL ?? 'ws://127.0.0.1:8787/ws';
 let state: State | null = null;
@@ -86,6 +88,16 @@ function nextCtx() {
   };
 }
 
+// 정보 탭에 넘기는 것: 사면 바로 sync 로 돈을 받는다
+function intelCtx() {
+  return {
+    me: state?.me ?? null,
+    canLogin: !!auth,
+    onLogin: () => auth && openLogin(auth),
+    buy: (round: number, what: IntelWhat) => net.request({ t: 'intel', round, what }).then((r) => (r.ok && net.refresh(), r)),
+  };
+}
+
 // 화면에 보이는 회차에 내가 건 드라이버
 function mineIn(round: number): Set<number> {
   return new Set(state?.me?.bets.filter((b) => b.round === round).map((b) => b.car) ?? []);
@@ -117,6 +129,8 @@ initTabs($('tabs'), (t) => {
   tab = t;
   board.hidden = t !== 'board';
   bet.hidden = t !== 'bet';
+  intel.hidden = t !== 'intel';
+  sponsorPanel.hidden = t !== 'sponsor';
   mePanel.hidden = t !== 'me';
   clearInterval(meTimer);
   if (t === 'me') {
@@ -124,6 +138,7 @@ initTabs($('tabs'), (t) => {
     void loadMe();
     meTimer = window.setInterval(() => void loadMe(), 30_000);
   }
+  if (t === 'intel') renderIntel(intel, nextOf(phaseAt(net.serverNow() - DELAY_MS).round), net.serverNow(), intelCtx());
   if (t === 'bet') renderNext(bet, nextOf(phaseAt(net.serverNow() - DELAY_MS).round), net.serverNow(), nextCtx());
 });
 
@@ -152,6 +167,7 @@ function tick() {
   const r = shown(ph.round);
   const next = nextOf(ph.round);
   if (tab === 'bet' && frame % 30 === 1) renderNext(bet, next, net.serverNow(), nextCtx());
+  if (tab === 'intel' && frame % 30 === 1) renderIntel(intel, next, net.serverNow(), intelCtx());
   if (!r?.pub || !r.race) {
     hudLeft.textContent = net.full ? '자리가 꽉 찼어요 · 잠시 뒤 다시 연결' : net.connected ? '경기 준비 중…' : '연결 중…';
     hudRight.textContent = '';
