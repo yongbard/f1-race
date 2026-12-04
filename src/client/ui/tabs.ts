@@ -11,3 +11,8 @@ export function initTabs(el: HTMLElement, onChange: (tab: Tab) => void): void {
     onChange(b.dataset.tab as Tab);
   };
 }
+
+/** 코드에서 탭 바꾸기 (다음 경기 줄의 [베팅하기]) */
+export function selectTab(el: HTMLElement, tab: Tab): void {
+  el.querySelector<HTMLButtonElement>(`button[data-tab="${tab}"]`)?.click();
+}

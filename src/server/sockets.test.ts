@@ -17,7 +17,7 @@ import { roundStart } from '../sim/schedule';
 
 test('다음 회차가 아닌 베팅은 회차를 읽지도 않는다', () => {
   const asked: number[] = [];
-  const odds = { win: [], top3: [], h2h: [] };
+  const odds = { win: [], top3: [] };
   const row = (n: number) => (asked.push(n), { status: 'ready' as const, odds });
   const now = roundStart(600) + 1000;
   expect(lookupOdds(595, now, row)).toBeNull();

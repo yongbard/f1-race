@@ -27,6 +27,7 @@ export interface State {
   cur: Full;
   next: Full | null;
   me: Me | null;
+  notice: string | null; // 관리자 공지
 }
 
 export class Net {
@@ -193,7 +194,7 @@ export class Net {
     for (const k of this.info.keys()) if (k < m.cur.round) this.info.delete(k);
     const cur = this.view(m.cur);
     cur.race = this.race;
-    this.onState({ cur, next: m.next ? this.view(m.next) : null, me: m.me });
+    this.onState({ cur, next: m.next ? this.view(m.next) : null, me: m.me, notice: m.notice ?? null });
     // 토큰이 있는데 서버가 나를 모르면(토큰 만료 등) 다시 알린다
     if (!m.me && this.hasToken && this.ws && Date.now() - this.lastAuth > REAUTH_MS) void this.authThenSync(this.ws);
   }

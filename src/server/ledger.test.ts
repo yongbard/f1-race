@@ -10,7 +10,7 @@ import type { BetInput } from '../shared/economy';
 import type { RoundSecret } from '../sim/round';
 import { boostOf, hourOfRound, intelPrice, COLOR_PRICE, SPONSOR_ODDS } from '../shared/spend';
 
-const odds = { win: Array(22).fill(3), top3: Array(22).fill(1.5), h2h: Array(484).fill(1.8) };
+const odds = { win: Array(22).fill(3), top3: Array(22).fill(1.5) };
 const NOW = roundStart(600) + 1000;
 const rest = (front: number[]) => [...front, ...Array.from({ length: 22 }, (_, i) => i).filter((i) => !front.includes(i))];
 const tl = { finish: rest([4, 7, 2]), retires: [{ car: 20 }, { car: 21 }] } as unknown as Timeline;
@@ -88,11 +88,11 @@ test('출발한 뒤에는 취소 안 됨, 남의 베팅·없는 베팅은 bad, �
 test('정산: 맞힌 것만 돈이 들어오고 점수가 쌓인다', () => {
   L.placeBet(db, 'u1', bet({ car: 4 }), NOW, odds); // 우승 맞힘 → 300
   L.placeBet(db, 'u1', bet({ car: 7 }), NOW, odds); // 틀림
-  L.placeBet(db, 'u1', bet({ kind: 'h2h', car: 21, other: 20 }), NOW, odds); // 둘 다 리타이어 → 100
+  L.placeBet(db, 'u1', bet({ kind: 'top3', car: 2 }), NOW, odds); // 3위 → 150
   raced();
   L.settleRound(db, 601, tl);
-  expect(money('u1')).toBe(700 + 400);
-  expect(L.meView(db, 'u1', 601)!.bets.map((b) => b.payout)).toEqual([300, 0, 100]);
+  expect(money('u1')).toBe(700 + 450);
+  expect(L.meView(db, 'u1', 601)!.bets.map((b) => b.payout)).toEqual([300, 0, 150]);
   expect(one('SELECT status FROM rounds WHERE round = 601')).toEqual({ status: 'settled' });
   const info = L.seasonInfo(db, 1); // 회차 601 은 시즌 1 (하루 360회차)
   expect(info.drivers[0]).toEqual({ id: 4, pts: 25, wins: 1 });

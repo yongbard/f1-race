@@ -4,7 +4,7 @@ import type { BetKind } from '../shared/economy';
 import { INTEL_WHATS } from '../shared/spend';
 
 const MAX_LEN = 4096; // 토큰이 1 ~ 2KB
-const KINDS: BetKind[] = ['win', 'top3', 'h2h'];
+const KINDS: BetKind[] = ['win', 'top3'];
 const WHATS: InfoWhat[] = ['season', 'fame', 'history', 'sponsor'];
 const int = (x: unknown): x is number => Number.isInteger(x);
 

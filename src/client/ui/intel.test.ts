@@ -13,11 +13,11 @@ test('날씨 정보 글은 출발 날씨에 따라', () => {
 test('타이어 계획은 팀마다', () => {
   const plan = TEAMS.map((_, i) => (i === 0 ? { start: 'S' as const, pitLap: 2 } : i === 1 ? { start: 'H' as const, pitLap: null } : i === 2 ? { start: 'S' as const, pitLap: null } : { start: 'W' as const, pitLap: null }));
   const html = intelText({ what: 'tyres', plan }, pub('sun'));
-  expect(html).toContain(`${TEAMS[0].name}`);
+  expect(html).toContain('맥라렌');
   expect(html).toContain('소프트 출발, 2바퀴 끝에 새 소프트로');
   expect(html).toContain('하드로 끝까지');
   expect(html).toContain('소프트로 끝까지');
-  expect(html).toContain('비 타이어 출발');
+  expect(html).toContain('웨트 출발');
 });
 
 test('컨디션은 좋은 순', () => {
@@ -25,8 +25,8 @@ test('컨디션은 좋은 순', () => {
   condition[5] = -0.4;
   condition[2] = 0.3;
   const html = intelText({ what: 'form', condition }, pub('sun'));
-  expect(html.indexOf(DRIVERS[5].code)).toBeLessThan(html.indexOf(DRIVERS[0].code));
-  expect(html.indexOf(DRIVERS[2].code)).toBeGreaterThan(html.indexOf(DRIVERS[0].code));
+  expect(html.indexOf(DRIVERS[5].ko)).toBeLessThan(html.indexOf(DRIVERS[0].ko));
+  expect(html.indexOf(DRIVERS[2].ko)).toBeGreaterThan(html.indexOf(DRIVERS[0].ko));
   expect(html).toContain('−0.40');
   expect(html).toContain('+0.30');
 });

@@ -2,7 +2,7 @@ import * as E from './economy';
 import { roundStart, EPOCH_MS } from '../sim/schedule';
 import { DRIVERS } from '../sim/grid';
 
-const odds = { win: Array(22).fill(3), top3: Array(22).fill(1.5), h2h: Array(484).fill(1.8) };
+const odds = { win: Array(22).fill(3), top3: Array(22).fill(1.5) };
 const ctx = (o: Partial<E.BetCtx> = {}): E.BetCtx => ({ now: roundStart(600) + 1000, odds, money: 1000, roundStake: 0, roundCount: 0, ...o });
 const bet = (o: Partial<E.BetInput> = {}): E.BetInput => ({ round: 601, kind: 'win', car: 3, other: null, stake: 100, ...o });
 const rest = (front: number[]) => [...front, ...Array.from({ length: 22 }, (_, i) => i).filter((i) => !front.includes(i))];
@@ -42,8 +42,9 @@ test('베팅 금액 규칙', () => {
   expect(E.checkBet(bet({ stake: 9 }), ctx())).toBe('small');
   expect(E.checkBet(bet({ stake: 10.5 }), ctx())).toBe('bad');
   expect(E.checkBet(bet({ car: 22 }), ctx())).toBe('bad');
-  expect(E.checkBet(bet({ kind: 'h2h', other: 3 }), ctx())).toBe('bad');
-  expect(E.checkBet(bet({ kind: 'h2h', other: null }), ctx())).toBe('bad');
+  // 맞대결은 4단계에서 없앴다 (사용자 결정)
+  expect(E.checkBet(bet({ kind: 'h2h' as E.BetKind, other: 3 }), ctx())).toBe('bad');
+  expect(E.checkBet(bet({ kind: 'h2h' as E.BetKind, other: null }), ctx())).toBe('bad');
   expect(E.checkBet(bet({ kind: 'win', other: 4 }), ctx())).toBe('bad');
   expect(E.checkBet(bet({ stake: 200 }), ctx({ roundStake: 200 }))).toBe('limit'); // 한도 300
   expect(E.checkBet(bet({ stake: 100 }), ctx({ roundStake: 200 }))).toBeNull();
@@ -54,11 +55,11 @@ test('베팅 금액 규칙', () => {
 });
 
 test('배당 고르기', () => {
-  const o = { win: Array(22).fill(3), top3: Array(22).fill(1.5), h2h: Array.from({ length: 484 }, (_, i) => i) };
+  const o = { win: Array(22).fill(3), top3: Array(22).fill(1.5) };
   expect(E.betOdds(o, 'win', 0, null)).toBe(3);
   expect(E.betOdds(o, 'top3', 0, null)).toBe(1.5);
-  expect(E.betOdds(o, 'h2h', 2, 5)).toBe(2 * 22 + 5);
-  expect(E.betOdds(o, 'h2h', 2, 2)).toBeNull();
+  expect(E.betOdds(o, 'h2h' as E.BetKind, 2, 5)).toBeNull();
+  expect(E.betOdds(o, 'win', 2, 5)).toBeNull(); // 상대 선수는 없다
   expect(E.betOdds(o, 'win', -1, null)).toBeNull();
 });
 
@@ -69,9 +70,6 @@ test('배당금', () => {
   expect(b('win', 7)).toBe(0);
   expect(b('top3', 2)).toBe(255);
   expect(b('top3', 9)).toBe(0);
-  expect(b('h2h', 9, 7)).toBe(0);
-  expect(b('h2h', 7, 9)).toBe(255);
-  expect(b('h2h', 21, 20)).toBe(100); // 둘 다 리타이어 → 돌려줌
   expect(E.payout({ kind: 'win', car: 4, other: null, stake: 37, odds: 2.55 }, r)).toBe(94);
 });
 

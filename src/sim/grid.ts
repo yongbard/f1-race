@@ -4,6 +4,7 @@
 export interface Team {
   id: string;
   name: string;
+  ko: string; // 화면에 쓰는 한글 이름
   color: string;
   power: number; // 직선 속도
   grip: number; // 코너 속도
@@ -14,6 +15,7 @@ export interface Team {
 export interface Driver {
   code: string;
   name: string;
+  ko: string; // 화면에 쓰는 성
   team: number;
   pace: number;
   wet: number;
@@ -31,7 +33,8 @@ export const BOOST_MAX = 0.0001;
 
 
 const T = (id: string, name: string, color: string, power: number, grip: number, crew: number, strategist: number): Team =>
-  ({ id, name, color, power, grip, crew, strategist });
+  ({ id, name, ko: TEAM_KO[name], color, power, grip, crew, strategist });
+const TEAM_KO: Record<string, string> = {'McLaren': '맥라렌', 'Ferrari': '페라리', 'Red Bull': '레드불', 'Mercedes': '메르세데스', 'Aston Martin': '애스턴 마틴', 'Williams': '윌리엄스', 'Racing Bulls': '레이싱 불스', 'Alpine': '알핀', 'Haas': '하스', 'Audi': '아우디', 'Cadillac': '캐딜락'};
 
 export const TEAMS: readonly Team[] = [
   T('mclaren', 'McLaren', '#FF8000', 0.92, 0.95, 0.85, 0.8),
@@ -48,7 +51,8 @@ export const TEAMS: readonly Team[] = [
 ];
 
 const D = (code: string, name: string, team: number, pace: number, wet: number, tyre: number, stability: number): Driver =>
-  ({ code, name, team, pace, wet, tyre, stability });
+  ({ code, name, ko: DRIVER_KO[code], team, pace, wet, tyre, stability });
+const DRIVER_KO: Record<string, string> = {'NOR': '노리스', 'PIA': '피아스트리', 'LEC': '르클레르', 'HAM': '해밀턴', 'VER': '페르스타펜', 'HAD': '하자르', 'RUS': '러셀', 'ANT': '안토넬리', 'ALO': '알론소', 'STR': '스트롤', 'ALB': '알본', 'SAI': '사인츠', 'LAW': '로슨', 'LIN': '린드블라드', 'GAS': '가슬리', 'COL': '콜라핀토', 'OCO': '오콘', 'BEA': '베어먼', 'HUL': '휠켄베르크', 'BOR': '보르툴레투', 'PER': '페레스', 'BOT': '보타스'};
 
 export const DRIVERS: readonly Driver[] = [
   D('NOR', '랜도 노리스', 0, 0.93, 0.85, 0.85, 0.85),

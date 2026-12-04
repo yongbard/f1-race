@@ -34,7 +34,7 @@ export function grantCount(fromHour: number, toHour: number): number {
   return n;
 }
 
-export type BetKind = 'win' | 'top3' | 'h2h';
+export type BetKind = 'win' | 'top3'; // 맞대결은 4단계에서 없앴다 (other 는 늘 null)
 export interface BetInput { round: number; kind: BetKind; car: number; other: number | null; stake: number }
 export type BetError = 'login' | 'auth' | 'opener' | 'closed' | 'busy' | 'bad' | 'small' | 'count' | 'limit' | 'money' | 'banned';
 export interface BetCtx { now: number; odds: Odds | null; money: number; roundStake: number; roundCount: number }
@@ -43,7 +43,6 @@ const isCar = (x: unknown): x is number => Number.isInteger(x) && (x as number) 
 
 export function betOdds(odds: Odds, kind: BetKind, car: number, other: number | null): number | null {
   if (!isCar(car)) return null;
-  if (kind === 'h2h') return isCar(other) && other !== car ? odds.h2h[car * N + other] : null;
   if (other !== null) return null;
   if (kind === 'win') return odds.win[car];
   if (kind === 'top3') return odds.top3[car];
@@ -80,13 +79,10 @@ function ranks(r: Result): number[] {
 
 export function payout(bet: { kind: BetKind; car: number; other: number | null; stake: number; odds: number }, r: Result): number {
   const win = () => Math.floor((bet.stake * Math.round(bet.odds * 100)) / 100); // 정수끼리 곱해 소수점 오차를 피한다
-  const rank = ranks(r);
-  const a = rank[bet.car];
+  const a = ranks(r)[bet.car];
   if (bet.kind === 'win') return a === 0 ? win() : 0;
   if (bet.kind === 'top3') return a >= 0 && a < 3 ? win() : 0;
-  const b = rank[bet.other!];
-  if (a < 0 && b < 0) return bet.stake; // 둘 다 리타이어 → 돌려줌
-  return r.finish.indexOf(bet.car) < r.finish.indexOf(bet.other!) ? win() : 0;
+  return 0;
 }
 
 export function roundPoints(r: Result): { driver: number[]; team: number[]; winner: number | null } {

@@ -33,9 +33,9 @@ test('팀 줄은 배수 낮은(강한) 팀부터', () => {
 
 test('지난 시간 결과와 오늘 내 후원', () => {
   const html = sponsorHtml(info(), true);
-  expect(html).toContain(`지난 시간(12시) 1위: ${TEAMS[2].name} 3승`);
+  expect(html).toContain('지난 시간(12시) 1위: 레드불 3승');
   expect(html).toContain('내 300');
-  expect(html).toContain('12시 McLaren 100 ×3.32 · 332 받음');
+  expect(html).toContain('12시 맥라렌 100 ×3.32 · 332 받음');
   expect(html).toContain('진행 중');
 });
 

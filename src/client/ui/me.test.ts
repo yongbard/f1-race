@@ -1,13 +1,11 @@
 import { betText, seasonLeft, titlesHtml } from './me';
-import { DRIVERS } from '../../sim/grid';
 
-const b = (kind: 'win' | 'top3' | 'h2h', car: number, other: number | null = null) =>
+const b = (kind: 'win' | 'top3', car: number, other: number | null = null) =>
   ({ id: 1, round: 600, kind, car, other, stake: 10, odds: 1.8, payout: null });
 
 test('베팅 글', () => {
-  expect(betText(b('h2h', 0, 1))).toBe(`${DRIVERS[0].code} > ${DRIVERS[1].code} 맞대결`);
-  expect(betText(b('win', 2))).toBe(`${DRIVERS[2].code} 우승`);
-  expect(betText(b('top3', 3))).toBe(`${DRIVERS[3].code} 3위 안`);
+  expect(betText(b('win', 2))).toBe('르클레르가 1위로 들어온다');
+  expect(betText(b('top3', 4))).toBe('페르스타펜이 3위 안에 든다');
 });
 
 test('시즌(오늘) 남은 시간', () => {
@@ -21,5 +19,5 @@ test('얻은 칭호를 목록으로 그리고 단 것을 표시한다', () => {
   expect(html).toContain('시즌 챔피언');
   expect(html).toMatch(/class="chip on"[^>]*data-title="rank1"/);
   expect(html).not.toMatch(/class="chip on"[^>]*data-title="patron"/);
-  expect(titlesHtml([], null)).toContain('시즌이 끝나면');
+  expect(titlesHtml([], null)).toContain('하루가 끝날 때');
 });

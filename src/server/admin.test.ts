@@ -10,7 +10,7 @@ import type { Timeline } from '../sim/race';
 import type { BetInput } from '../shared/economy';
 import type { RoundSecret } from '../sim/round';
 
-const odds = { win: Array(22).fill(3), top3: Array(22).fill(1.5), h2h: Array(484).fill(1.8) };
+const odds = { win: Array(22).fill(3), top3: Array(22).fill(1.5) };
 const NOW = roundStart(600) + 1000;
 const rest = (front: number[]) => [...front, ...Array.from({ length: 22 }, (_, i) => i).filter((i) => !front.includes(i))];
 const tl = { finish: rest([4, 7, 2]), retires: [] } as unknown as Timeline;

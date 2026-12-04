@@ -17,11 +17,10 @@ test('우승 확률 합은 1 근처, 3위 안은 3 근처', () => {
   expect(Math.abs(p.top3.reduce((a, b) => a + b) - 3)).toBeLessThan(0.1);
 });
 
-test('맞대결 두 배당의 역수 합은 1/(1-EDGE) 근처', () => {
-  const o = finalizeOdds(oddsChunk(pub, zero, newAcc(), 400, 5));
-  const s = 1 / o.h2h[0 * 22 + 1] + 1 / o.h2h[1 * 22 + 0];
-  expect(Math.abs(s - 1 / (1 - EDGE))).toBeLessThan(0.05);
-  expect(o.h2h[0]).toBe(0); // 대각선
+test('배당은 우승과 3위 안만 (맞대결 없음)', () => {
+  const o = finalizeOdds(oddsChunk(pub, zero, newAcc(), 50, 5));
+  expect(Object.keys(o).sort()).toEqual(['top3', 'win']);
+  expect(Object.keys(newAcc()).sort()).toEqual(['runs', 'top3', 'win']);
 });
 
 test('배당은 범위 안, 소수 둘째 자리', () => {

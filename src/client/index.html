@@ -6,16 +6,20 @@
     <meta name="theme-color" content="#0d0d10" />
     <title>F1 경주 내기</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
     <main class="app">
-      <header class="top"><span id="hud-left">연결 중…</span><span class="top-right"><span id="hud-right"></span><button id="money" class="money" hidden></button></span></header>
+      <header class="top"><span id="hud-left" class="num">연결 중…</span><span class="top-right"><span id="hud-right"></span><button id="money" class="money" hidden></button></span></header>
+      <div id="notice" class="notice" hidden></div>
+      <div id="nextbar" class="nextbar"></div>
       <div class="stage">
         <canvas id="main" width="200" height="120"></canvas>
         <canvas id="mini" width="160" height="140"></canvas>
-        <div class="camtag"><span id="camicon" class="emoji">📺</span> <span id="camtag">중계</span></div>
+        <div class="camtag"><span id="camtag">중계</span></div>
       </div>
+      <div id="guide" class="guide" hidden></div>
       <div id="toast" class="toast" hidden></div>
       <nav id="tabs" class="tabs"></nav>
       <section id="board" class="rows"></section>

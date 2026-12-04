@@ -9,8 +9,8 @@ import { drawMinimap } from './draw/minimap';
 import { drawChase } from './draw/chase';
 import { drawPodium } from './draw/podium';
 import { renderBoard } from './ui/board';
-import { initTabs, type Tab } from './ui/tabs';
-import { renderNext, courseText, countdown, WEATHER } from './ui/next';
+import { initTabs, selectTab, type Tab } from './ui/tabs';
+import { renderNext, courseText, WEATHER } from './ui/next';
 import { makeAuth } from './auth';
 import { openLogin, loginOnStart } from './ui/login';
 import { openBetSheet } from './ui/betsheet';
@@ -18,13 +18,18 @@ import { settledNow } from './settle';
 import { renderMe } from './ui/me';
 import { renderIntel } from './ui/intel';
 import { renderSponsor, openSponsorSheet } from './ui/sponsor';
+import { nextBarHtml, noticeHtml, GUIDE_HTML, guideSeen, markGuideSeen, type NextState } from './ui/top';
+import { roundLabel, won } from './ui/ko';
+import { BET_MSG } from './ui/betsheet';
+import { isOpener } from '../shared/economy';
 import type { BetView, FameRow, Look, SeasonInfo, SponsorInfo } from '../shared/protocol';
 import type { IntelWhat } from '../shared/spend';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const main = $<HTMLCanvasElement>('main').getContext('2d')!;
 const mini = $<HTMLCanvasElement>('mini').getContext('2d')!;
-const hudLeft = $('hud-left'), hudRight = $('hud-right'), camtag = $('camtag'), camicon = $('camicon');
+const hudLeft = $('hud-left'), hudRight = $('hud-right'), camtag = $('camtag');
+const noticeEl = $('notice'), nextbar = $('nextbar'), guide = $('guide');
 const board = $('board'), bet = $('bet'), intel = $('intel'), sponsorPanel = $('sponsor'), mePanel = $('me'), moneyBtn = $<HTMLButtonElement>('money'), toastEl = $('toast');
 
 const url = import.meta.env.VITE_SERVER_URL ?? 'ws://127.0.0.1:8787/ws';
@@ -38,9 +43,11 @@ const auth = makeAuth();
 const net = new Net(url, (s) => {
   if (state && s.cur.round !== state.cur.round) prev = state.cur;
   const done = state?.me && s.me ? settledNow(state.me.bets, s.me.bets) : null;
-  if (done) toast(`R#${done.round} 정산 ${done.paid ? '+' + done.paid.toLocaleString('ko-KR') : '0'} (건 돈 ${done.staked.toLocaleString('ko-KR')})`);
+  if (done) toast(`${roundLabel(done.round)} 결과: ${done.paid ? won(done.paid) + ' 받았어요' : '못 맞혔어요'} (건 돈 ${won(done.staked)})`);
   state = s;
   renderMoney();
+  noticeEl.innerHTML = noticeHtml(s.notice);
+  noticeEl.hidden = !s.notice;
 }, () => auth?.token() ?? Promise.resolve(null));
 auth?.onChange(() => {
   net.reauth();
@@ -54,7 +61,7 @@ if (auth) void loginOnStart(auth);
 function renderMoney() {
   const me = state?.me;
   moneyBtn.hidden = !auth;
-  moneyBtn.textContent = me ? `💰${me.money.toLocaleString('ko-KR')}` : auth?.name() ? '💰…' : '로그인';
+  moneyBtn.textContent = me ? `내 돈 ${won(me.money)}` : auth?.name() ? '내 돈 …' : '로그인';
   moneyBtn.classList.toggle('in', !!me);
 }
 moneyBtn.onclick = () => {
@@ -87,6 +94,10 @@ function nextCtx() {
         onPlaced: toast,
       });
     },
+    onCancel: (bet: number) => void net.request({ t: 'cancel', bet }).then((r) => {
+      toast(r.ok ? '취소했어요. 건 돈을 돌려받았어요' : r.code === 'closed' ? '이미 출발해서 취소할 수 없어요' : BET_MSG[r.code ?? 'network'] ?? '취소할 수 없어요');
+      if (r.ok) net.refresh();
+    }),
   };
 }
 
@@ -118,7 +129,7 @@ function drawMe() {
   });
 }
 // 꾸미기 사기·달기: 바로 sync 로 돈·모양을 받고 내 정보 탭을 다시 그린다
-const DECO_MSG: Record<string, string> = { money: '돈이 모자라요', owned: '이미 있어요', network: '연결이 안 돼요', bad: '달 수 없어요' };
+const DECO_MSG: Record<string, string> = { money: '돈이 모자라요', owned: '이미 있어요', network: '연결이 안 돼요', bad: '달 수 없어요', banned: '이용이 정지된 계정이에요' };
 async function spend(msg: { t: 'shop'; item: string } | { t: 'wear'; look: Look }) {
   const r = await net.request(msg);
   if (!r.ok) return toast(DECO_MSG[r.code ?? ''] ?? '할 수 없어요');
@@ -187,9 +198,31 @@ initTabs($('tabs'), (t) => {
 
 function setCam(car: number | null) {
   cam = car;
-  camicon.textContent = car === null ? '📺' : '📷';
   camtag.textContent = car === null ? '중계' : '따라가기';
 }
+
+// 처음 온 사람 안내 (한 번 닫으면 다시 안 나온다)
+if (!guideSeen()) {
+  guide.innerHTML = GUIDE_HTML;
+  guide.hidden = false;
+  guide.onclick = (e) => {
+    if (!(e.target as HTMLElement).closest('[data-act="guide-close"]')) return;
+    markGuideSeen();
+    guide.hidden = true;
+  };
+}
+
+// 다음 경기 줄: 남은 시간, 지금 할 수 있는 일, [베팅하기]
+function renderNextBar(next: Full | null) {
+  const now = net.serverNow();
+  const st: NextState = !next?.pub || next.startAt <= now ? 'wait' : isOpener(next.round) ? 'opener' : !state?.me ? (auth ? 'login' : 'busy') : !next.odds ? 'busy' : 'open';
+  nextbar.innerHTML = nextBarHtml(next ? next.startAt - now : 0, st);
+}
+nextbar.onclick = (e) => {
+  if (!(e.target as HTMLElement).closest('[data-act="go-bet"]')) return;
+  if (!state?.me && auth) return openLogin(auth);
+  selectTab($('tabs'), 'bet');
+};
 
 function shown(round: number): Full | null {
   if (state?.cur.round === round) return state.cur;
@@ -211,6 +244,7 @@ function tick() {
   const next = nextOf(ph.round);
   if (tab === 'bet' && frame % 30 === 1) renderNext(bet, next, net.serverNow(), nextCtx());
   if (tab === 'intel' && frame % 30 === 1) renderIntel(intel, next, net.serverNow(), intelCtx());
+  if (frame % 15 === 1) renderNextBar(next);
   if (!r?.pub || !r.race) {
     hudLeft.textContent = net.full ? '자리가 꽉 찼어요 · 잠시 뒤 다시 연결' : net.connected ? '경기 준비 중…' : '연결 중…';
     hudRight.textContent = '';
@@ -223,23 +257,21 @@ function tick() {
   if (ph.phase === 'podium' && r.race.finish) {
     // 시상: 시상대 + 최종 순위 + 미니맵에 다음 코스
     drawPodium(main, r.race.finish, frame);
-    hudLeft.textContent = `R#${r.round} 결과`;
+    hudLeft.textContent = `${roundLabel(r.round)} 결과`;
     hudRight.textContent = next?.pub
-      ? `다음 ${courseText(next.pub.track)} · ${WEATHER[next.pub.weather]} · ${countdown(next.startAt - net.serverNow())}`
+      ? `다음: ${courseText(next.pub.track)} · ${WEATHER[next.pub.weather]}`
       : '';
     if (next?.pub) drawMinimap(mini, next.pub.track, [], null);
-    camicon.textContent = '🏆';
     camtag.textContent = '시상';
   } else {
     const slow = r.race.sc.some((s) => t >= s.from && t < s.to);
     const lap = Math.min(r.pub.laps, Math.max(1, Math.floor(states[0].dist) + 1));
-    hudLeft.textContent = `R#${r.round} · LAP ${lap}/${r.pub.laps}${slow ? ' · SC' : ''}`;
+    hudLeft.textContent = `${roundLabel(r.round)} · ${lap} / ${r.pub.laps}바퀴${slow ? ' · 안전차' : ''}`;
     hudRight.textContent = wet > 0.3 ? WEATHER.rain : WEATHER[r.pub.weather === 'rain' ? 'cloud' : r.pub.weather];
     const focus = cam !== null && states.some((s) => s.car === cam && !s.retired) ? cam : null;
     if (focus === null) drawSide(main, states, wet, frame, null, slow);
     else drawChase(main, r.pub.track, states, focus, wet, frame);
     drawMinimap(mini, r.pub.track, states, cam, mineIn(r.round));
-    camicon.textContent = focus === null ? '📺' : '📷';
     camtag.textContent = focus === null ? '중계' : '따라가기';
   }
   if (tab === 'board' && frame % 15 === 1)

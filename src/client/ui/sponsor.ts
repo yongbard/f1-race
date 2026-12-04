@@ -1,13 +1,12 @@
-// 후원 탭: 다음 1시간 동안 가장 많이 이긴 팀 맞히기. 팀마다 배수, 모인 돈, 응원 효과, 후원자 위 3명. 팀을 누르면 후원 창.
+// 후원 탭: 다음 1시간 동안 가장 많이 이긴 팀 맞히기. 팀마다 배수, 모인 돈, 후원자 위 3명. 팀을 누르면 후원 창.
 // 배수·받을 돈은 미리 보기일 뿐이고 서버가 정한다.
 import { TEAMS } from '../../sim/grid';
 import { MIN_SPONSOR } from '../../shared/spend';
 import type { Me, SponsorInfo } from '../../shared/protocol';
 import type { Answer } from '../net';
 import { lookName } from './look';
+import { josa, won } from './ko';
 
-const won = (n: number) => n.toLocaleString('ko-KR');
-const pct = (b: number) => `+${(b * 100).toFixed(3)}%`;
 const hh = (hour: number) => String(((hour % 24) + 24) % 24).padStart(2, '0'); // 시간 번호 0 = 11-30 00시 KST
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Seoul' });
 
@@ -21,7 +20,7 @@ export const sponsorWin = (amount: number, odds: number) => Math.floor((amount *
 
 function mineText(m: SponsorInfo['mine'][number]): string {
   const res = m.payout === null ? '진행 중' : m.payout > 0 ? `${won(m.payout)} 받음` : '못 맞힘';
-  return `<p class="dim">${hh(m.hour)}시 ${TEAMS[m.team].name} ${won(m.amount)} ×${m.odds.toFixed(2)} · ${res}</p>`;
+  return `<p class="dim">${hh(m.hour)}시 ${TEAMS[m.team].ko} ${won(m.amount)} ×${m.odds.toFixed(2)} · ${res}</p>`;
 }
 
 export function sponsorHtml(info: SponsorInfo, canPick: boolean): string {
@@ -30,7 +29,7 @@ export function sponsorHtml(info: SponsorInfo, canPick: boolean): string {
       '<p class="dim">모인 돈이 많을수록 그 시간 동안 팀이 아주 조금 빨라져요.</p>'
     : `<p>지금 ${hh(info.hour)}시 경기가 진행 중이에요. 다음 후원은 ${hh(info.hour + 1)}:00 부터예요.</p>`;
   const last = info.last
-    ? `<p class="dim">지난 시간(${hh(info.last.hour)}시) 1위: ${info.last.winners.map((t) => `${TEAMS[t].name} ${info.last!.wins[t]}승`).join(', ')}</p>`
+    ? `<p class="dim">지난 시간(${hh(info.last.hour)}시) 1위: ${info.last.winners.map((t) => `${TEAMS[t].ko} ${info.last!.wins[t]}승`).join(', ')}</p>`
     : '';
   const mineHour = new Map<number, number>();
   for (const m of info.mine) if (m.hour === info.hour) mineHour.set(m.team, (mineHour.get(m.team) ?? 0) + m.amount);
@@ -40,13 +39,13 @@ export function sponsorHtml(info: SponsorInfo, canPick: boolean): string {
     const my = mineHour.get(t.team);
     return `<div class="sp${canPick ? ' pick' : ''}${my ? ' mine' : ''}" data-team="${t.team}">` +
       `<div class="row"><span class="bar" style="background:${team.color}"></span>` +
-      `<span class="name">${team.name}${my ? ` <span class="team">내 ${won(my)}</span>` : ''}</span>` +
-      `<span class="odd">×${t.odds.toFixed(2)}</span><span class="gap">${won(t.total)}</span><span class="odd">${pct(t.boost)}</span></div>` +
+      `<span class="name">${team.ko}${my ? ` <span class="team">내 ${won(my)}</span>` : ''}</span>` +
+      `<span class="odd num">×${t.odds.toFixed(2)}</span><span class="gap num">${won(t.total)}</span></div>` +
       (top ? `<p class="dim sp-top">${top}</p>` : '') + '</div>';
   }).join('');
   const mine = info.mine.length ? '<h3>오늘 내 후원</h3>' + [...info.mine].reverse().map(mineText).join('') : '';
   return head + last +
-    `<div class="row head"><span class="bar"></span><span class="name">팀</span><span class="odd">배수</span><span class="gap">모인 돈</span><span class="odd">효과</span></div>${rows}` + mine;
+    `<div class="row head"><span class="bar"></span><span class="name">팀</span><span class="odd">배수</span><span class="gap">모인 돈</span></div>${rows}` + mine;
 }
 
 export interface SponsorCtx {
@@ -92,10 +91,10 @@ export function openSponsorSheet(p: SponsorSheet): void {
   const msg = el('p', { className: 'sheet-msg' });
   const ok = el('button', { type: 'button', className: 'ink-btn', textContent: '후원' });
   const cancel = el('button', { type: 'button', className: 'plain-btn', textContent: '취소' });
-  const head = el('h2', {}, el('span', { className: 'swatch', style: `background:${team.color}` }), ` ${team.name} 후원 `,
+  const head = el('h2', {}, el('span', { className: 'swatch', style: `background:${team.color}` }), ` ${team.ko} 후원 `,
     el('span', { className: 'dim' }, `· ${hh(p.hour)}시 · ×${p.row.odds.toFixed(2)}`));
   const dlg = el('dialog', { className: 'sheet' }, el('div', { className: 'sheet-body' }, head,
-    el('p', { className: 'dim', textContent: `${hh(p.hour)}:00 ~ ${hh(p.hour + 1)}:00 에 ${team.name}이 가장 많이 이기면 받아요. 지금 모인 돈 ${won(p.row.total)}` }),
+    el('p', { className: 'dim', textContent: `${hh(p.hour)}:00 ~ ${hh(p.hour + 1)}:00 에 ${josa(team.ko, '이', '가')} 가장 많이 이기면 받아요. 지금 모인 돈 ${won(p.row.total)}` }),
     chips, input, preview, msg, el('div', { className: 'sheet-actions' }, cancel, ok)));
   const render = () => {
     chips.replaceChildren(...[50, 100, 300, p.money].map((v, i) => {
@@ -116,7 +115,7 @@ export function openSponsorSheet(p: SponsorSheet): void {
     const r = await p.send(amount);
     if (r.ok) {
       close();
-      p.onDone(`${team.name}에 ${won(amount)} 후원했어요`);
+      p.onDone(`${team.ko}에 ${won(amount)} 후원했어요`);
     } else {
       msg.textContent = SPONSOR_MSG[r.code ?? 'network'] ?? SPONSOR_MSG.network;
       ok.disabled = false;

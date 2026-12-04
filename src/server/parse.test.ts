@@ -11,6 +11,7 @@ test('sync 는 그대로, known 은 정수 4개까지', () => {
 test('bet 메시지 검사', () => {
   expect(parse(j({ t: 'bet', id: 1, bet }))).toEqual({ t: 'bet', id: 1, bet });
   expect(parse(j({ t: 'bet', id: 1, bet: { ...bet, kind: 'jackpot' } }))).toBeNull();
+  expect(parse(j({ t: 'bet', id: 1, bet: { ...bet, kind: 'h2h', other: 2 } }))).toBeNull(); // 맞대결은 없앴다
   expect(parse(j({ t: 'bet', id: 1, bet: { ...bet, car: '3' } }))).toBeNull();
   expect(parse(j({ t: 'bet', id: 1, bet: { ...bet, other: 2.5 } }))).toBeNull();
   expect(parse(j({ t: 'bet', id: 1.5, bet }))).toBeNull();
