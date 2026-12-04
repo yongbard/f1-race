@@ -5,9 +5,9 @@ import { ROUND_LIMIT, betLimit, hourAt } from './economy';
 
 export type IntelWhat = 'weather' | 'tyres' | 'form';
 export const INTEL_WHATS: IntelWhat[] = ['weather', 'tyres', 'form'];
-// 측정: npm run intelvalue -- 150 (2026-12-04, 컨디션 폭 0.2). 500 걸 때 회차당 평균 이익 form +282(표준오차 91),
-// tyres +10(78), weather -116(52). 가격 = 10 단위 내림(이익의 절반), 표준오차 2배 안이면 10.
-export const INTEL_PRICE: Record<IntelWhat, number> = { weather: 10, tyres: 10, form: 140 };
+// 측정: npm run intelvalue -- 600 (2026-12-04, 3바퀴, 한도 300 을 걸 때 회차당 평균 이익): weather +6(표준오차 35),
+// tyres +277(45), form +133(45). 가격 = 평균 이익 × 1.5 를 10 단위로 올림, 최소 20 (정보만 사서는 이득이 안 나게, 4단계 설계 5.5)
+export const INTEL_PRICE: Record<IntelWhat, number> = { weather: 20, tyres: 420, form: 200 };
 
 /** 그 회차의 정보 가격: 베팅 한도에 비례 (최종전은 한도가 10배라 정보 값도 10배) */
 export const intelPrice = (what: IntelWhat, round: number) => (INTEL_PRICE[what] * betLimit(round)) / ROUND_LIMIT;
