@@ -50,3 +50,4 @@
 - Task 5 — 정보 탭(src/client/ui/intel.ts), 탭 5개. 로컬 확인 사진 logs/2026-12-04-task5-intel.jpg.
 - Task 6 — 후원 탭·후원 창(src/client/ui/sponsor.ts): 팀별 순위·예상 순위·배수·합·효과·위 3명·내 후원, 창에 몫 비율과 돌려받을 돈 미리 보기. 로컬에서 두 아이디로 Williams 800 확인, 후원 효과는 그다음 준비되는 회차부터. 사진 logs/2026-12-04-task6-sponsor.jpg.
 - Task 7 — 꾸민 이름(src/client/ui/look.ts), 내 정보 탭 업적·칭호·꾸미기. 로컬에서 색·깃발 사서 달기 확인. 사진 logs/2026-12-04-task7-deco.jpg.
+- 같은 날: 마지막 검토(새 검토자) 반영 — 개막전 출발 ~ 지난 시즌 마감 사이 후원 막음, 후원 업적을 몫 기준으로. 시험 155개. 사용자 승인으로 3단계 배포: npx wrangler deploy(버전 4d1057aa), 첫 접속에서 표 v3 로 올림, 배포 서버 smoke(이어 받기)·후원 정보 답 확인. stage3 를 main 에 ff 로 합쳐 push(5e17845..25bdc3e), Actions 성공, 배포 화면에 탭 5개·정보·후원 탭, 콘솔 오류 없음. 배포 뒤 기록(logs/tail-2026-12-04-stage3.jsonl): 이벤트 108개 모두 ok, 알람 77번 CPU 중앙값 2ms·최대 18ms(배포 직후, 멈춘 것 없음), 예외는 끊긴 소켓 닫기(1006) 하나(2단계부터 있던 것).
