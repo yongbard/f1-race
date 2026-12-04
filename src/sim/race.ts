@@ -1,6 +1,6 @@
 // 경기 시뮬레이션. 구간 단위로, 마지막 통과 시각이 가장 이른 차를 한 구간씩 전진시킨다.
 import { makeRng } from './rng';
-import { DRIVERS, TEAMS } from './grid';
+import { DRIVERS, STYLE_FX, TEAMS } from './grid';
 import { paceOf, type RoundPublic, type RoundSecret, type Tyre } from './round';
 
 export const RACE_SECONDS = 120;
@@ -39,6 +39,29 @@ const FREE_PASS = 1;
 /** 피트에서 잃는 시간 (드물게 1.5초 더 잃는 것은 빼고). r 은 0 ~ 1 난수 */
 export const pitLoss = (crew: number, r: number) => 3.2 - crew * 1.2 + r;
 
+/** 팀의 피트 손실 (빠른 피트 팀은 덜) */
+export const pitLossOf = (team: number, r: number) => pitLoss(TEAMS[team].crew, r) - (TEAMS[team].style === 'pit' ? STYLE_FX.pit : 0);
+
+/** 타이어를 바꾸는 젖음 기준: 이보다 젖으면 웨트로, 이보다 마르면 소프트로 (날씨 대응 팀은 일찍) */
+export const wetSwitch = (team: number) => (TEAMS[team].style === 'weather' ? { toWet: 0.4, toDry: 0.4 } : { toWet: 0.5, toDry: 0.3 });
+
+/** 추월 확률: 기본 + 직선 + 다가오는 속도, 공격형 +, 수비형 상대 − (0 ~ 1). defender 는 앞차 (모르면 null) */
+export function passChance(attacker: number, defender: number | null, straight: number, closing: number, base: number): number {
+  let p = base + 0.3 * straight + 0.5 * Math.min(1, closing);
+  if (DRIVERS[attacker].style === 'attack') p += STYLE_FX.pass;
+  if (defender !== null && DRIVERS[defender].style === 'defend') p -= STYLE_FX.defend;
+  return Math.min(1, Math.max(0, p));
+}
+
+/** 첫 구간 시간에 곱해지는 출발 칸 손해 (스타트형은 덜) */
+export const startPenalty = (car: number, slot: number, segs: number) => slot * GRID_GAP * segs * (DRIVERS[car].style === 'start' ? STYLE_FX.start : 1);
+
+/** 구간당 사고·고장 확률 (젖으면 3배, 안정형은 덜) */
+export function incidentChance(car: number, wetness: number, base: number, style = true): number {
+  const d = DRIVERS[car];
+  return base * (1 - d.stability) * (wetness > 0.3 ? 3 : 1) * (style && d.style === 'steady' ? STYLE_FX.steady : 1);
+}
+
 function wetness(x: number, w0: number, tc: number, w1: number, ramp: number): number {
   if (tc < 0 || x <= tc) return w0;
   if (x >= tc + ramp) return w1;
@@ -61,6 +84,7 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
   const done = new Uint8Array(n);
   const stopped = new Uint8Array(n); // 마른 계획 피트를 했나
   const lastAt = new Float64Array(B + 1).fill(-Infinity); // 경계마다 마지막으로 지난 시각
+  const lastCar = new Int32Array(B + 1).fill(-1); // 그 차 (추월 때 수비자)
   const tyre: Tyre[] = DRIVERS.map((d) => secret.plan[d.team].start);
   const startTyre = tyre.slice();
   const cross: number[][] = DRIVERS.map(() => []);
@@ -101,14 +125,15 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
       const w = wetness(now, w0, tc, w1, ramp);
       const lapsLeft = pub.laps - lap;
       let want: Tyre | null = null;
-      if (w > 0.5 && tyre[c] !== 'W') want = 'W';
-      else if (w < 0.3 && tyre[c] === 'W') want = 'S';
+      const sw = wetSwitch(d.team);
+      if (w > sw.toWet && tyre[c] !== 'W') want = 'W';
+      else if (w < sw.toDry && tyre[c] === 'W') want = 'S';
       // 3바퀴라 날씨가 바뀌면 바로 바꾼다 (기다릴 바퀴가 없다)
       let to: Tyre | null = want;
       const pitLap = secret.plan[d.team].pitLap;
       if (!want && !stopped[c] && w < 0.3 && tyre[c] !== 'W' && pitLap !== null && lap >= pitLap) to = 'S';
       if (to && lapsLeft > 0) {
-        extra += pitLoss(team.crew, rng.next()) + (rng.next() < 0.03 ? 1.5 : 0);
+        extra += pitLossOf(d.team, rng.next()) + (rng.next() < 0.03 ? 1.5 : 0);
         if (to !== 'W') stopped[c] = 1;
         tyre[c] = to;
         age[c] = 0;
@@ -122,13 +147,13 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
     ctx.tyreAge = age[c];
     ctx.condition = secret.condition[c];
     let seg = paceOf(c, ctx) + rng.normal() * NOISE;
-    if (b[c] === 0) seg *= 1 + slot[c] * GRID_GAP * S;
+    if (b[c] === 0) seg *= 1 + startPenalty(c, slot[c], S);
     const underSc = now >= scFrom && now < scTo;
     if (underSc) seg = SC_SEG;
     seg += extra;
 
     // 사고·고장
-    const p = tu.incident * (1 - d.stability) * (ctx.wetness > 0.3 ? 3 : 1);
+    const p = incidentChance(c, ctx.wetness, tu.incident);
     if (rng.next() < p) {
       const rt = Math.min(RACE_SECONDS, now + seg * rng.next());
       const crash = rng.next() < 0.6;
@@ -150,7 +175,7 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
       if (underSc) arrive = ahead > now + SC_SEG + FREE_PASS ? now + SC_SEG : Math.max(ahead + SC_GAP, now + SC_SEG * 0.6);
       // 앞차보다 1초 넘게 빠르면 앞차는 피트·사고로 느려진 것: 다툼 없이 지나간다
       else if (arrive < ahead + HOLD && arrive > ahead - FREE_PASS) {
-        const pass = tu.passBase + 0.3 * ctx.straight + 0.5 * Math.min(1, ahead + HOLD - arrive);
+        const pass = passChance(c, lastCar[nb] >= 0 ? lastCar[nb] : null, ctx.straight, ahead + HOLD - arrive, tu.passBase);
         if (rng.next() >= pass) arrive = ahead + HOLD;
       }
     }
@@ -160,7 +185,7 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
     t[c] = arrive;
     b[c] = nb;
     cross[c].push(arrive);
-    if (arrive > lastAt[nb]) lastAt[nb] = arrive;
+    if (arrive > lastAt[nb]) { lastAt[nb] = arrive; lastCar[nb] = c; }
     if (nb === B) done[c] = 1;
   }
 

@@ -13,7 +13,8 @@
     "smoke": "tsx src/tools/smoke.ts",
     "intelvalue": "tsx src/tools/intelvalue.ts",
     "spread": "tsx src/tools/spread.ts",
-    "boostcheck": "tsx src/tools/boostcheck.ts"
+    "boostcheck": "tsx src/tools/boostcheck.ts",
+    "stylecheck": "tsx src/tools/stylecheck.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
