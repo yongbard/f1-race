@@ -8,7 +8,7 @@ export const EDGE = 0.1; // 집 몫
 export const ODDS_MIN = 1.01;
 export const ODDS_MAX = 100;
 export const ODDS_RUNS = 300;
-export const ODDS_CHUNK = 16; // 한 알람에서 돌리는 횟수 (3바퀴·맞대결 없음, 측정 p99 3.6ms. 300판 = 알람 19번 약 10초)
+export const ODDS_CHUNK = 4; // 한 알람에서 돌리는 횟수. 16 은 로컬 p99 3.6ms 였지만 배포 서버에서 9 ~ 34ms (10ms 한도 넘음, 2026-12-04 tail) → 4 (300판 = 알람 75번 약 38초)
 
 const N = 22;
 
