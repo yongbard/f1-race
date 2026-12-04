@@ -9,7 +9,7 @@ import {
   type BetError, type BetInput, type BetKind,
 } from '../shared/economy';
 import {
-  INTEL_WHATS, MIN_SPONSOR, ROUNDS_PER_HOUR, SPONSOR_ODDS, boostOf, hourOfRound, hourWinners, intelPrice, itemPrice, sponsorTarget, titleText,
+  INTEL_WHATS, MIN_SPONSOR, ROUNDS_PER_HOUR, SPONSOR_LIMIT, SPONSOR_ODDS, boostOf, hourOfRound, hourWinners, intelPrice, itemPrice, sponsorTarget, titleText,
   type IntelWhat,
 } from '../shared/spend';
 import type { BetView, FameRow, IntelData, Look, Me, SeasonInfo, SpendError, SponsorInfo, Standing } from '../shared/protocol';
@@ -163,6 +163,8 @@ export function sponsor(db: Db, uid: string, team: number, amount: number, now: 
   if (hour === null) return 'closed';
   // 자정 직후 하루 마감 알람 전에는 어제 돈이 남아 있다: 곧 1000 으로 초기화될 돈으로 공짜 후원을 하지 않게
   if (meta(db).get('closed_season')! < seasonOf(roundAt(now)) - 1) return 'closed';
+  const used = db.exec<{ s: number | null }>('SELECT sum(amount) AS s FROM sponsors WHERE uid = ? AND hour = ?', uid, hour).toArray()[0].s ?? 0;
+  if (used + amount > SPONSOR_LIMIT) return 'limit';
   db.exec('INSERT INTO sponsors(hour, uid, team, amount, odds, at) VALUES (?, ?, ?, ?, ?, ?)', hour, uid, team, amount, SPONSOR_ODDS[team], now);
   db.exec('UPDATE players SET money = money - ? WHERE uid = ?', amount, uid);
   return null;

@@ -278,27 +278,27 @@ const ptsRow = (hour: number, team: number, pts: number, wins: number) =>
 const won = (amount: number, odds: number) => Math.floor((amount * Math.round(odds * 100)) / 100);
 
 test('후원: 다음 1시간에 그때 배수로 한 줄씩, 돈이 빠진다', () => {
-  expect(L.sponsor(db, 'u1', 3, 300, NOW)).toBeNull();
-  expect(L.sponsor(db, 'u1', 3, 200, NOW + 5)).toBeNull();
+  expect(L.sponsor(db, 'u1', 3, 200, NOW)).toBeNull();
+  expect(L.sponsor(db, 'u1', 3, 50, NOW + 5)).toBeNull();
   expect(raw.prepare('SELECT hour, team, amount, odds, payout FROM sponsors ORDER BY id').all().map((r) => ({ ...r }))).toEqual([
-    { hour: H, team: 3, amount: 300, odds: SPONSOR_ODDS[3], payout: null },
     { hour: H, team: 3, amount: 200, odds: SPONSOR_ODDS[3], payout: null },
+    { hour: H, team: 3, amount: 50, odds: SPONSOR_ODDS[3], payout: null },
   ]);
-  expect(money('u1')).toBe(500);
+  expect(money('u1')).toBe(750);
   expect(L.sponsor(db, 'u1', 11, 100, NOW)).toBe('bad');
   expect(L.sponsor(db, 'u1', 3, 9, NOW)).toBe('small');
   expect(L.sponsor(db, 'u1', 3, 10.5, NOW)).toBe('bad');
-  expect(L.sponsor(db, 'u1', 3, 501, NOW)).toBe('money');
+  expect(L.sponsor(db, 'u1', 3, 751, NOW)).toBe('money');
   expect(L.sponsor(db, 'ghost', 3, 100, NOW)).toBe('login');
   expect(L.sponsor(db, 'u1', 3, 100, roundStart(614))).toBe('closed'); // 56분 마지막 경기 출발
   raw.exec("UPDATE players SET banned = 1 WHERE uid = 'u1'");
-  expect(L.sponsor(db, 'u1', 3, 100, NOW)).toBe('banned');
-  expect(money('u1')).toBe(500);
+  expect(L.sponsor(db, 'u1', 3, 10, NOW)).toBe('banned');
+  expect(money('u1')).toBe(750);
 });
 
 test('후원 효과는 그 시간 후원금 합으로', () => {
-  L.sponsor(db, 'u1', 3, 1000, NOW);
-  expect(L.teamBoost(db, H)[3]).toBe(boostOf(1000));
+  L.sponsor(db, 'u1', 3, 300, NOW);
+  expect(L.teamBoost(db, H)[3]).toBe(boostOf(300));
   expect(L.teamBoost(db, H)[2]).toBe(0);
   expect(L.teamBoost(db, H + 1)).toEqual(Array(11).fill(0));
 });
@@ -356,7 +356,7 @@ test('하루 마감: 그날 후원을 가장 많이 한 사람이 오늘의 큰�
 test('sponsorInfo: 받는 시간·마감·팀별 합과 배수·위 3명, 오늘 내 후원, 지난 시간 결과', () => {
   L.ensurePlayer(db, 'u2', 'efgh2', NOW);
   L.sponsor(db, 'u1', 3, 300, NOW);
-  L.sponsor(db, 'u2', 3, 500, NOW);
+  L.sponsor(db, 'u2', 3, 250, NOW);
   ptsRow(H - 2, 2, 50, 2); // 39시 (지난 시간)
   ptsRow(H - 2, 4, 30, 1);
   const info = L.sponsorInfo(db, 'u1', NOW);
@@ -365,8 +365,8 @@ test('sponsorInfo: 받는 시간·마감·팀별 합과 배수·위 3명, 오늘
   expect(info.deadline).toBe(roundStart(614));
   expect(info.teams).toHaveLength(11);
   expect(info.teams[3]).toEqual({
-    team: 3, total: 800, boost: boostOf(800), odds: SPONSOR_ODDS[3],
-    top: [{ name: 'efgh2', look: NOLOOK, amount: 500 }, { name: 'abcd1', look: NOLOOK, amount: 300 }],
+    team: 3, total: 550, boost: boostOf(550), odds: SPONSOR_ODDS[3],
+    top: [{ name: 'abcd1', look: NOLOOK, amount: 300 }, { name: 'efgh2', look: NOLOOK, amount: 250 }],
   });
   expect(info.mine).toEqual([{ hour: H, team: 3, amount: 300, odds: SPONSOR_ODDS[3], payout: null }]);
   expect(info.last).toEqual({ hour: H - 2, winners: [2], wins: [0, 0, 2, 0, 1, 0, 0, 0, 0, 0, 0] });
@@ -380,10 +380,10 @@ test('sponsorInfo: 받는 시간·마감·팀별 합과 배수·위 3명, 오늘
 // ---- 마지막 검토 ----
 test('자정 직후 하루 마감 전에는 후원을 받지 않는다 (초기화될 어제 돈으로 공짜 후원 막기)', () => {
   const after = roundStart(720) + 500; // 시즌 2 시작, 시즌 1 마감 알람 전
-  expect(L.sponsor(db, 'u1', 3, 500, after)).toBe('closed');
+  expect(L.sponsor(db, 'u1', 3, 300, after)).toBe('closed');
   expect(money('u1')).toBe(1000);
   L.closeSeason(db, 1);
-  expect(L.sponsor(db, 'u1', 3, 500, after)).toBeNull();
+  expect(L.sponsor(db, 'u1', 3, 300, after)).toBeNull();
 });
 
 test('오늘 내 후원에는 어제 23시에 낸 오늘 00시 후원도 보인다', () => {
@@ -391,4 +391,14 @@ test('오늘 내 후원에는 어제 23시에 낸 오늘 00시 후원도 보인�
   L.closeSeason(db, 1);
   const mine = L.sponsorInfo(db, 'u1', roundStart(48 * 15) + 1000).mine;
   expect(mine).toEqual([{ hour: 48, team: 3, amount: 100, odds: SPONSOR_ODDS[3], payout: null }]);
+});
+
+test('후원은 한 사람이 한 시간에 300까지 (팀을 나눠도 합으로)', () => {
+  raw.exec("UPDATE players SET money = 5000 WHERE uid = 'u1'");
+  expect(L.sponsor(db, 'u1', 3, 200, NOW)).toBeNull();
+  expect(L.sponsor(db, 'u1', 0, 100, NOW)).toBeNull();
+  expect(L.sponsor(db, 'u1', 5, 10, NOW)).toBe('limit');
+  expect(money('u1')).toBe(4700);
+  expect(L.sponsor(db, 'u1', 5, 300, roundStart(605) + 1000)).toBe('limit'); // 40시 20분에 낸 같은 41시 후원
+  expect(L.sponsor(db, 'u1', 5, 300, roundStart(H * 15) + 1000)).toBeNull(); // 41시에 낸 42시 후원은 따로
 });

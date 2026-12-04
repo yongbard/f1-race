@@ -6,8 +6,9 @@ import { ROUND_LIMIT, betLimit, hourAt } from './economy';
 export type IntelWhat = 'weather' | 'tyres' | 'form';
 export const INTEL_WHATS: IntelWhat[] = ['weather', 'tyres', 'form'];
 // 측정: npm run intelvalue -- 600 (2026-12-04, 3바퀴, 한도 300 을 걸 때 회차당 평균 이익): weather +6(표준오차 35),
-// tyres +277(45), form +133(45). 가격 = 평균 이익 × 1.5 를 10 단위로 올림, 최소 20 (정보만 사서는 이득이 안 나게, 4단계 설계 5.5)
-export const INTEL_PRICE: Record<IntelWhat, number> = { weather: 20, tyres: 420, form: 200 };
+// tyres +277(45), form +133(45). 가격 = 평균 이익 × 1.5 를 10 단위로 올림, 최소 20 (정보만 사서는 이득이 안 나게, 4단계 설계 5.5).
+// 타이어는 그러면 420 이라 한 경기 한도 300 보다 비싸 → 사용자 결정으로 280 (한도를 다 걸 때 평균 이익과 비슷)
+export const INTEL_PRICE: Record<IntelWhat, number> = { weather: 20, tyres: 280, form: 200 };
 
 /** 그 회차의 정보 가격: 베팅 한도에 비례 (최종전은 한도가 10배라 정보 값도 10배) */
 export const intelPrice = (what: IntelWhat, round: number) => (INTEL_PRICE[what] * betLimit(round)) / ROUND_LIMIT;
@@ -28,6 +29,8 @@ export function itemPrice(item: string): number | null {
 
 export const MIN_SPONSOR = 10;
 export const ROUNDS_PER_HOUR = 15;
+// 한 사람이 한 시간 후원에 낼 수 있는 합 (자정을 넘어 정산되는 후원으로 그날 돈을 넘겨 가지 못하게, 사용자 결정)
+export const SPONSOR_LIMIT = 300;
 export const hourOfRound = (round: number) => Math.floor(round / ROUNDS_PER_HOUR);
 
 /** 지금 후원받는 시간 = 다음 1시간. 이 시간의 마지막 경기(56분) 출발부터는 null (다음 시간 첫 경기 준비에 효과를 넣어야 하므로) */

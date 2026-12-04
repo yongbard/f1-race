@@ -1,7 +1,7 @@
 // 후원 탭: 다음 1시간 동안 가장 많이 이긴 팀 맞히기. 팀마다 배수, 모인 돈, 후원자 위 3명. 팀을 누르면 후원 창.
 // 배수·받을 돈은 미리 보기일 뿐이고 서버가 정한다.
 import { TEAMS } from '../../sim/grid';
-import { MIN_SPONSOR } from '../../shared/spend';
+import { MIN_SPONSOR, SPONSOR_LIMIT } from '../../shared/spend';
 import type { Me, SponsorInfo } from '../../shared/protocol';
 import type { Answer } from '../net';
 import { lookName } from './look';
@@ -13,6 +13,7 @@ const clock = (ms: number) => new Date(ms).toLocaleTimeString('ko-KR', { hour: '
 export const SPONSOR_MSG: Record<string, string> = {
   small: `${MIN_SPONSOR} 이상 넣어 주세요`, money: '돈이 모자라요', login: '로그인이 필요해요', auth: '다시 로그인해 주세요',
   network: '연결이 안 돼요', bad: '후원할 수 없어요', closed: '이번 시간 후원은 마감됐어요', banned: '이용이 정지된 계정이에요',
+  limit: `한 시간에 ${SPONSOR_LIMIT}까지 후원할 수 있어요`,
 };
 
 /** 맞히면 받을 돈 (서버 payHour 와 같은 계산) */
@@ -26,7 +27,7 @@ function mineText(m: SponsorInfo['mine'][number]): string {
 export function sponsorHtml(info: SponsorInfo, canPick: boolean): string {
   const head = info.open
     ? `<p>${hh(info.hour)}:00 ~ ${hh(info.hour + 1)}:00 에 가장 많이 이긴 팀을 맞히면 낸 돈 × 배수를 받아요. <b>${clock(info.deadline!)} 마감</b></p>` +
-      '<p class="dim">모인 돈이 많을수록 그 시간 동안 팀이 아주 조금 빨라져요.</p>'
+      `<p class="dim">한 사람이 한 시간에 ${SPONSOR_LIMIT}까지 낼 수 있어요. 모인 돈이 많을수록 그 시간 동안 팀이 아주 조금 빨라져요.</p>`
     : `<p>지금 ${hh(info.hour)}시 경기가 진행 중이에요. 다음 후원은 ${hh(info.hour + 1)}:00 부터예요.</p>`;
   const last = info.last
     ? `<p class="dim">지난 시간(${hh(info.last.hour)}시) 1위: ${info.last.winners.map((t) => `${TEAMS[t].ko} ${info.last!.wins[t]}승`).join(', ')}</p>`
@@ -78,6 +79,7 @@ export interface SponsorSheet {
   row: SponsorInfo['teams'][number];
   hour: number;
   money: number;
+  used: number; // 이 시간에 이미 낸 돈 (한 시간 SPONSOR_LIMIT 까지)
   send(amount: number): Promise<Answer>;
   onDone(text: string): void;
 }
@@ -85,6 +87,7 @@ export interface SponsorSheet {
 export function openSponsorSheet(p: SponsorSheet): void {
   const team = TEAMS[p.row.team];
   let amount = 0;
+  const left = Math.max(0, Math.min(p.money, SPONSOR_LIMIT - p.used));
   const chips = el('div', { className: 'chips' });
   const input = el('input', { className: 'line-input', type: 'number', inputMode: 'numeric', min: String(MIN_SPONSOR), placeholder: '직접 넣기' });
   const preview = el('p', { className: 'preview' });
@@ -97,13 +100,13 @@ export function openSponsorSheet(p: SponsorSheet): void {
     el('p', { className: 'dim', textContent: `${hh(p.hour)}:00 ~ ${hh(p.hour + 1)}:00 에 ${josa(team.ko, '이', '가')} 가장 많이 이기면 받아요. 지금 모인 돈 ${won(p.row.total)}` }),
     chips, input, preview, msg, el('div', { className: 'sheet-actions' }, cancel, ok)));
   const render = () => {
-    chips.replaceChildren(...[50, 100, 300, p.money].map((v, i) => {
-      const b = el('button', { type: 'button', className: 'chip' + (v === amount ? ' on' : ''), textContent: i === 3 ? `전부 ${won(v)}` : won(v), disabled: v < MIN_SPONSOR || v > p.money });
+    chips.replaceChildren(...[10, 50, 100, left].map((v, i) => {
+      const b = el('button', { type: 'button', className: 'chip num' + (v === amount ? ' on' : ''), textContent: i === 3 ? `최대 ${won(v)}` : won(v), disabled: v < MIN_SPONSOR || v > left });
       b.onclick = () => { amount = v; input.value = ''; render(); };
       return b;
     }));
-    const okAmount = Number.isInteger(amount) && amount >= MIN_SPONSOR && amount <= p.money;
-    preview.textContent = okAmount ? `${won(amount)} 내고 맞히면 ${won(sponsorWin(amount, p.row.odds))}` : p.money < MIN_SPONSOR ? '돈이 모자라요' : '얼마 넣을까요?';
+    const okAmount = Number.isInteger(amount) && amount >= MIN_SPONSOR && amount <= left;
+    preview.textContent = okAmount ? `${won(amount)} 내고 맞히면 ${won(sponsorWin(amount, p.row.odds))}` : left < MIN_SPONSOR ? (p.used >= SPONSOR_LIMIT ? SPONSOR_MSG.limit : '돈이 모자라요') : `얼마 넣을까요? (이 시간에 ${won(left)}까지)`;
     ok.disabled = !okAmount;
   };
   input.oninput = () => { amount = Number(input.value); render(); };

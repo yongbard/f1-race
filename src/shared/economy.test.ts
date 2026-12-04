@@ -14,10 +14,12 @@ test('시즌은 하루: 회차 0 ~ 359 가 시즌 0, 개막전과 최종전', ()
   expect(E.seasonStartMs(1) - E.seasonStartMs(0)).toBe(86_400_000);
   expect(E.isOpener(360)).toBe(true);
   expect(E.isOpener(361)).toBe(false);
-  expect(E.isFinal(315)).toBe(true); // 21:00
-  expect(roundStart(315)).toBe(Date.parse('2026-11-30T21:00:00+09:00'));
-  expect(E.betLimit(315)).toBe(3000);
-  expect(E.betLimit(316)).toBe(300);
+  // 최종전은 하루의 마지막 경기 23:56 (시즌은 24시간 내내, 사용자 결정)
+  expect(E.isFinal(359)).toBe(true);
+  expect(E.isFinal(315)).toBe(false);
+  expect(roundStart(359)).toBe(Date.parse('2026-11-30T23:56:00+09:00'));
+  expect(E.betLimit(359)).toBe(3000);
+  expect(E.betLimit(358)).toBe(300);
 });
 
 test('매시간 지급 수: 시즌 첫 시간은 뺀다', () => {
@@ -50,8 +52,8 @@ test('베팅 금액 규칙', () => {
   expect(E.checkBet(bet({ stake: 100 }), ctx({ roundStake: 200 }))).toBeNull();
   expect(E.checkBet(bet(), ctx({ roundCount: 20 }))).toBe('count');
   expect(E.checkBet(bet(), ctx({ money: 99 }))).toBe('money');
-  expect(E.checkBet(bet({ round: 315, stake: 2000 }), ctx({ now: roundStart(314) + 1000, money: 9000 }))).toBeNull(); // 최종전 한도 3000
-  expect(E.checkBet(bet({ round: 316, stake: 2000 }), ctx({ now: roundStart(315) + 1000, money: 9000 }))).toBe('limit');
+  expect(E.checkBet(bet({ round: 359, stake: 2000 }), ctx({ now: roundStart(358) + 1000, money: 9000 }))).toBeNull(); // 최종전 한도 3000
+  expect(E.checkBet(bet({ round: 358, stake: 2000 }), ctx({ now: roundStart(357) + 1000, money: 9000 }))).toBe('limit');
 });
 
 test('배당 고르기', () => {

@@ -162,6 +162,7 @@ function drawSponsor() {
       if (!row || !me) return;
       openSponsorSheet({
         row, hour: sponsorInfo!.hour, money: me.money,
+        used: sponsorInfo!.mine.filter((m) => m.hour === sponsorInfo!.hour).reduce((a, m) => a + m.amount, 0),
         send: (amount) => net.request({ t: 'sponsor', team, amount }).then((r) => (r.ok && (net.refresh(), void loadSponsor()), r)),
         onDone: toast,
       });
