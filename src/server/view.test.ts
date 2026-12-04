@@ -54,6 +54,6 @@ test('아직 준비 안 된 회차는 race 없이', () => {
 test('로그인 안 한 소켓의 state 에는 me 가 null, 한 소켓에는 me', () => {
   const now = roundStart(600) + 100_000;
   expect(buildState(now, rows, { t: 'sync', have: -1, known: [] }, null).me).toBeNull();
-  const me = { name: 'abcd1', money: 900, bets: [] };
+  const me = { name: 'abcd1', money: 900, bets: [], look: { title: null, color: null, flag: null }, owned: [], titles: [], intel: [] };
   expect(buildState(now, rows, { t: 'sync', have: -1, known: [] }, me).me).toEqual(me);
 });

@@ -29,6 +29,18 @@ const V2 = [
   "CREATE INDEX IF NOT EXISTS unsettled ON rounds(round, status) WHERE status != 'settled'",
 ];
 
+// 3단계: 팀 후원(시즌별), 업적, 산 꾸미기 물건, 산 정보, 이름 꾸미기
+const V3 = [
+  `CREATE TABLE IF NOT EXISTS sponsors(season INTEGER, uid TEXT, team INTEGER, amount INTEGER NOT NULL, weight INTEGER NOT NULL,
+    at INTEGER NOT NULL, PRIMARY KEY(season, uid, team))`,
+  'CREATE TABLE IF NOT EXISTS achievements(uid TEXT, key TEXT, season INTEGER, PRIMARY KEY(uid, key, season))',
+  'CREATE TABLE IF NOT EXISTS owned(uid TEXT, item TEXT, PRIMARY KEY(uid, item))',
+  'CREATE TABLE IF NOT EXISTS intel(uid TEXT, round INTEGER, what TEXT, PRIMARY KEY(uid, round, what))',
+  'ALTER TABLE players ADD COLUMN title TEXT',
+  'ALTER TABLE players ADD COLUMN color INTEGER',
+  'ALTER TABLE players ADD COLUMN flag INTEGER',
+];
+
 export function migrate(db: Db, now: number): void {
   db.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER NOT NULL)');
   const row = db.exec<{ v: number }>("SELECT v FROM meta WHERE k = 'schema'").toArray()[0];
@@ -43,6 +55,10 @@ export function migrate(db: Db, now: number): void {
     // 줄은 그대로 두고 경계만 적는다. 남은 줄은 prep 의 7일 정리가 하나씩 지운다.
     db.exec(set, 'settled_below', roundAt(now));
     db.exec(set, 'schema', 2);
+  }
+  if (ver < 3) {
+    for (const q of V3) db.exec(q);
+    db.exec("INSERT OR REPLACE INTO meta(k, v) VALUES ('schema', 3)");
   }
 }
 

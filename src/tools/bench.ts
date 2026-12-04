@@ -50,13 +50,15 @@ for (let i = 0; i < 100 + 20; i++) {
   for (let u = 0; u < 200; u++) L.ensurePlayer(db, 'u' + u, 'name' + u, u);
   for (let k = 0; k < 1000; k++) ins.run('u' + (k % 50), k % 22);
   raw.exec("INSERT INTO standings SELECT 0, 'd', value, value * 3, 1 FROM json_each('[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21]')");
+  raw.exec("INSERT INTO standings SELECT 0, 't', value, value * 5, 1 FROM json_each('[0,1,2,3,4,5,6,7,8,9,10]')");
+  for (let u = 0; u < 200; u++) for (const t of [u % 11, (u + 3) % 11, (u + 7) % 11]) L.sponsor(db, 'u' + u, t, 100, roundStart(600)); // 후원 600줄
   const text = raw.prepare('SELECT timeline FROM rounds WHERE round = 601').get() as { timeline: string };
   const [ts] = time(() => L.settleRound(db, 601, JSON.parse(text.timeline)));
   const [tc] = time(() => L.closeSeason(db, 0));
   if (i >= 20) { settle.push(ts); close.push(tc); }
 }
 console.log(`settle ${L.SETTLE_CHUNK} of 1000  ${stat(settle)}`);
-console.log(`closeSeason 200    ${stat(close)}`);
+console.log(`closeSeason 200 + sponsors 600  ${stat(close)}`);
 
 // 표 버전 올리기: 배포된 서버처럼 1단계 경기 1000개(실제 타임라인)가 있을 때 v1 → v2 한 번
 const mig: number[] = [];

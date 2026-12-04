@@ -6,7 +6,9 @@ import * as L from './ledger';
 import { roundStart } from '../sim/schedule';
 import { DRIVERS } from '../sim/grid';
 import type { Timeline } from '../sim/race';
-import type { BetInput } from '../shared/economy';
+import { seasonStartMs, type BetInput } from '../shared/economy';
+import type { RoundSecret } from '../sim/round';
+import { boostOf, intelPrice, payoutMult, sponsorWeight, COLOR_PRICE } from '../shared/spend';
 
 const odds = { win: Array(22).fill(3), top3: Array(22).fill(1.5), h2h: Array(484).fill(1.8) };
 const NOW = roundStart(600) + 1000;
@@ -23,13 +25,14 @@ beforeEach(() => {
   raw.exec("INSERT INTO rounds(round, status, pub, secret, pub_seed) VALUES (600, 'raced', '{}', '{}', 0), (601, 'ready', '{}', '{}', 0)");
   L.ensurePlayer(db, 'u1', 'abcd1', NOW);
 });
+const NOLOOK = { title: null, color: null, flag: null };
 const money = (uid: string) => L.meView(db, uid, 0)!.money;
 const one = (q: string) => ({ ...raw.prepare(q).get() });
 const raced = () => raw.exec("UPDATE rounds SET status = 'raced' WHERE round = 601");
 
 test('처음 온 사람은 1000', () => {
   L.ensurePlayer(db, 'u1', 'abcd1', NOW + 5);
-  expect(L.meView(db, 'u1', 600)).toEqual({ name: 'abcd1', money: 1000, bets: [] });
+  expect(L.meView(db, 'u1', 600)).toEqual({ name: 'abcd1', money: 1000, bets: [], look: NOLOOK, owned: [], titles: [], intel: [] });
   expect(one('SELECT count(*) AS n FROM players')).toEqual({ n: 1 });
   L.ensurePlayer(db, 'u1', 'zzzz1', NOW);
   expect(L.meView(db, 'u1', 600)!.name).toBe('zzzz1');
@@ -104,11 +107,11 @@ test('시즌 마감: 1 ~ 3위와 챔피언이 전당에, 돈은 1000', () => {
   seasonSetup();
   L.closeSeason(db, 0);
   expect(L.fameList(db)).toEqual([
-    { season: 0, kind: 'driver', rank: 1, who: '5', value: 50 },
-    { season: 0, kind: 'money', rank: 1, who: 'namea', value: 5000 },
-    { season: 0, kind: 'money', rank: 2, who: 'nameb', value: 3000 },
-    { season: 0, kind: 'money', rank: 3, who: 'namec', value: 3000 },
-    { season: 0, kind: 'team', rank: 1, who: '3', value: 80 },
+    { season: 0, kind: 'driver', rank: 1, who: '5', value: 50, look: null },
+    { season: 0, kind: 'money', rank: 1, who: 'namea', value: 5000, look: NOLOOK },
+    { season: 0, kind: 'money', rank: 2, who: 'nameb', value: 3000, look: NOLOOK },
+    { season: 0, kind: 'money', rank: 3, who: 'namec', value: 3000, look: NOLOOK },
+    { season: 0, kind: 'team', rank: 1, who: '3', value: 80, look: null },
   ]);
   expect(money('a')).toBe(1000);
   expect(money('d')).toBe(1000);
@@ -136,7 +139,7 @@ test('seasonInfo: 돈 순, 트로피는 지난 시즌 전당에서 센다', () =
   raw.exec("UPDATE players SET money = 2000 WHERE uid = 'c'");
   const info = L.seasonInfo(db, 1);
   expect(info.season).toBe(1);
-  expect(info.players[0]).toEqual({ name: 'namec', money: 2000, trophies: [0, 0, 1] });
+  expect(info.players[0]).toEqual({ name: 'namec', look: NOLOOK, money: 2000, trophies: [0, 0, 1] });
   expect(info.players.find((p) => p.name === 'namea')!.trophies).toEqual([1, 0, 0]);
   expect(info.drivers).toEqual([]);
 });
@@ -168,4 +171,141 @@ test('베팅이 많으면 여러 번에 나눠 정산한다', () => {
   expect(one("SELECT status FROM rounds WHERE round = 601")).toEqual({ status: 'settled' });
   expect(money('p0')).toBe(1000 - 150 + 15 * 30);
   expect(L.seasonInfo(db, 0).drivers[0]).toEqual({ id: 4, pts: 25, wins: 1 }); // 점수는 한 번만
+});
+
+// ---- 3단계: 후원, 정보, 꾸미기 ----
+const secret: RoundSecret = {
+  condition: Array.from({ length: 22 }, (_, i) => (i - 10) / 30),
+  changeChance: 0.1234,
+  plan: Array.from({ length: 11 }, () => ({ start: 'S' as const, pitLap: 6 })),
+};
+const S0 = seasonStartMs(0);
+const count = (t: string) => (one('SELECT count(*) AS n FROM ' + t) as { n: number }).n;
+
+test('후원: 돈이 빠지고 팀 합과 몫이 쌓인다', () => {
+  expect(L.sponsor(db, 'u1', 3, 300, S0)).toBeNull();
+  expect(L.sponsor(db, 'u1', 3, 200, NOW)).toBeNull();
+  expect(one('SELECT season, team, amount, weight, at FROM sponsors')).toEqual({
+    season: 0, team: 3, amount: 500, weight: 300 + sponsorWeight(200, NOW), at: S0,
+  });
+  expect(money('u1')).toBe(500);
+  expect(L.sponsor(db, 'u1', 11, 100, NOW)).toBe('bad');
+  expect(L.sponsor(db, 'u1', 3, 9, NOW)).toBe('small');
+  expect(L.sponsor(db, 'u1', 3, 10.5, NOW)).toBe('bad');
+  expect(L.sponsor(db, 'u1', 3, 501, NOW)).toBe('money');
+  expect(L.sponsor(db, 'ghost', 3, 100, NOW)).toBe('login');
+  expect(money('u1')).toBe(500);
+});
+
+test('새 시즌 후원 효과는 0', () => {
+  L.sponsor(db, 'u1', 3, 1000, NOW);
+  expect(L.teamBoost(db, 0)[3]).toBe(boostOf(1000));
+  expect(L.teamBoost(db, 0)[2]).toBe(0);
+  expect(L.teamBoost(db, 1)).toEqual(Array(11).fill(0));
+});
+
+test('출발한 회차나 다른 회차의 정보는 팔지 않는다', () => {
+  expect(L.buyIntel(db, 'u1', 601, 'form', roundStart(601), secret)).toEqual({ err: 'closed' });
+  expect(L.buyIntel(db, 'u1', 600, 'form', NOW, secret)).toEqual({ err: 'closed' });
+  expect(L.buyIntel(db, 'u1', 602, 'form', NOW, secret)).toEqual({ err: 'closed' });
+  expect(L.buyIntel(db, 'u1', 601, 'form', NOW, null)).toEqual({ err: 'closed' });
+  expect(L.buyIntel(db, 'u1', 1008, 'form', roundStart(1007) + 1000, secret)).toEqual({ err: 'opener' });
+  expect(L.buyIntel(db, 'ghost', 601, 'form', NOW, secret)).toEqual({ err: 'login' });
+  expect(money('u1')).toBe(1000);
+  expect(count('intel')).toBe(0);
+});
+
+test('연달아 사도 돈은 음수가 아니고 정보는 한 번만 돈을 뺀다', () => {
+  const a = L.buyIntel(db, 'u1', 601, 'form', NOW, secret);
+  const b = L.buyIntel(db, 'u1', 601, 'form', NOW, secret);
+  expect(a).toEqual({ data: { what: 'form', condition: secret.condition.map((x) => Math.round(x * 100) / 100) } });
+  expect(b).toEqual(a);
+  expect(money('u1')).toBe(1000 - intelPrice('form', 601));
+  expect(L.buyIntel(db, 'u1', 601, 'weather', NOW, secret)).toEqual({ data: { what: 'weather', chance: 0.12 } });
+  expect(L.buyIntel(db, 'u1', 601, 'tyres', NOW, secret)).toEqual({ data: { what: 'tyres', plan: secret.plan } });
+  L.ensurePlayer(db, 'u2', 'efgh2', NOW);
+  raw.exec("UPDATE players SET money = 10 WHERE uid = 'u2'");
+  expect(L.buyIntel(db, 'u2', 601, 'form', NOW, secret)).toEqual({ err: 'money' });
+  expect(money('u2')).toBe(10);
+  expect(L.buyItem(db, 'u1', 'color:2')).toBeNull();
+  expect(L.buyItem(db, 'u1', 'color:2')).toBe('owned');
+  expect(L.buyItem(db, 'u1', 'hat:1')).toBe('bad');
+  expect(L.buyItem(db, 'u2', 'flag:0')).toBe('money');
+  expect(L.buyItem(db, 'ghost', 'flag:0')).toBe('login');
+  expect(money('u1')).toBe(1000 - intelPrice('form', 601) - intelPrice('weather', 601) - intelPrice('tyres', 601) - COLOR_PRICE);
+});
+
+test('갖지 않은 것으로는 꾸밀 수 없다', () => {
+  expect(L.wear(db, 'u1', { title: 'rank1', color: null, flag: null })).toBe('bad');
+  L.buyItem(db, 'u1', 'color:2');
+  expect(L.wear(db, 'u1', { title: null, color: 2, flag: 3 })).toBe('bad');
+  expect(L.meView(db, 'u1', 600)!.look).toEqual(NOLOOK);
+  L.buyItem(db, 'u1', 'flag:3');
+  expect(L.wear(db, 'u1', { title: null, color: 2, flag: 3 })).toBeNull();
+  expect(L.meView(db, 'u1', 600)!.look).toEqual({ title: null, color: 2, flag: 3 });
+  raw.exec("INSERT INTO achievements VALUES ('u1', 'rank1', 0), ('u1', 'zzz', 0)");
+  expect(L.wear(db, 'u1', { title: 'zzz', color: 2, flag: 3 })).toBe('bad'); // 모르는 칭호
+  expect(L.wear(db, 'u1', { title: 'rank1', color: null, flag: 3 })).toBeNull();
+  expect(L.meView(db, 'u1', 600)!.look).toEqual({ title: 'rank1', color: null, flag: 3 });
+});
+
+test('보상금은 돈 순위 전에, 두 번 마감해도 한 번', () => {
+  L.ensurePlayer(db, 'u2', 'efgh2', NOW);
+  raw.exec("INSERT INTO standings VALUES (0, 't', 3, 80, 3), (0, 't', 0, 50, 1)");
+  expect(L.sponsor(db, 'u1', 3, 1000, S0)).toBeNull(); // Mercedes 예상 4위 → 1위: 2배
+  expect(L.sponsor(db, 'u2', 0, 1000, S0)).toBeNull(); // McLaren 예상 1위 → 2위: 1.2배
+  expect(payoutMult(1, 4)).toBe(2);
+  L.closeSeason(db, 0);
+  const fame = L.fameList(db).filter((f) => f.kind === 'money');
+  expect(fame.map((f) => [f.rank, f.who, f.value])).toEqual([[1, 'abcd1', 2000], [2, 'efgh2', 1200]]);
+  const ach = () => raw.prepare('SELECT uid, key FROM achievements ORDER BY uid, key').all().map((r) => ({ ...r }));
+  expect(ach()).toEqual([
+    { uid: 'u1', key: 'champ' }, { uid: 'u1', key: 'main:3' }, { uid: 'u1', key: 'rank1' },
+    { uid: 'u2', key: 'main:0' }, { uid: 'u2', key: 'rank2' },
+  ]);
+  expect(money('u1')).toBe(1000);
+  L.closeSeason(db, 0);
+  expect(ach()).toHaveLength(5);
+  expect(L.fameList(db)).toHaveLength(3); // 돈 2 + 팀 1 (드라이버 점수 없음)
+  expect(money('u1')).toBe(1000);
+});
+
+test('메인 스폰서는 후원금이 가장 큰 사람, 같으면 먼저 낸 사람', () => {
+  L.ensurePlayer(db, 'u2', 'efgh2', NOW);
+  L.sponsor(db, 'u2', 5, 100, S0 + 1000);
+  L.sponsor(db, 'u1', 5, 100, S0 + 2000);
+  L.closeSeason(db, 0);
+  expect(raw.prepare("SELECT uid FROM achievements WHERE key = 'main:5'").all().map((r) => r.uid)).toEqual(['u2']);
+  expect(one("SELECT count(*) AS n FROM achievements WHERE key = 'champ'")).toEqual({ n: 0 }); // 경기가 없으면 우승 팀도 없다
+});
+
+test('meView 는 꾸미기, 산 물건, 칭호, 산 정보를 준다', () => {
+  L.buyItem(db, 'u1', 'color:2');
+  L.wear(db, 'u1', { title: null, color: 2, flag: null });
+  L.buyIntel(db, 'u1', 601, 'form', NOW, secret);
+  raw.exec("INSERT INTO intel VALUES ('u1', 590, 'form')");
+  raw.exec("INSERT INTO achievements VALUES ('u1', 'rank2', 0), ('u1', 'rank2', 1), ('u1', 'champ', 1)");
+  const me = L.meView(db, 'u1', 600)!;
+  expect(me.look).toEqual({ title: null, color: 2, flag: null });
+  expect(me.owned).toEqual(['color:2']);
+  expect([...me.titles].sort()).toEqual(['champ', 'rank2']);
+  expect(me.intel).toEqual([{ round: 601, what: 'form' }]);
+});
+
+test('sponsorInfo: 팀별 합·효과·순위·배수, 위 3명, 내 후원', () => {
+  L.ensurePlayer(db, 'u2', 'efgh2', NOW);
+  raw.exec("INSERT INTO standings VALUES (0, 't', 3, 80, 3)");
+  L.sponsor(db, 'u1', 3, 300, NOW);
+  L.sponsor(db, 'u2', 3, 500, NOW);
+  L.sponsor(db, 'u2', 0, 100, NOW);
+  const info = L.sponsorInfo(db, 0, 'u1');
+  expect(info.season).toBe(0);
+  expect(info.teams).toHaveLength(11);
+  expect(info.teams.find((t) => t.team === 3)).toEqual({
+    team: 3, total: 800, boost: boostOf(800), rank: 1, mult: 2,
+    top: [{ name: 'efgh2', look: NOLOOK, amount: 500 }, { name: 'abcd1', look: NOLOOK, amount: 300 }],
+  });
+  expect(info.teams.find((t) => t.team === 0)!.rank).toBe(2);
+  expect(info.mine).toEqual([{ team: 3, amount: 300, weight: sponsorWeight(300, NOW) }]);
+  expect(L.sponsorInfo(db, 0, null).mine).toEqual([]);
 });

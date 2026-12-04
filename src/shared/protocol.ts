@@ -1,5 +1,6 @@
 // 서버 ↔ 화면 메시지.
-import type { RoundPublic } from '../sim/round';
+import type { RoundPublic, Tyre } from '../sim/round';
+import type { IntelWhat } from './spend';
 import type { Odds } from '../sim/odds';
 import type { TimelineSlice } from '../sim/slice';
 import type { BetError, BetInput, BetKind } from './economy';
@@ -46,12 +47,35 @@ export interface BetView {
   odds: number;
   payout: number | null; // 정산 전 null
 }
-export interface Me { name: string; money: number; bets: BetView[] }
+/** 이름 꾸미기: 칭호는 업적 키, 색은 COLORS 번호, 깃발은 팀 번호 */
+export interface Look { title: string | null; color: number | null; flag: number | null }
+export interface Me {
+  name: string;
+  money: number;
+  bets: BetView[];
+  look: Look;
+  owned: string[]; // 산 꾸미기 물건 ('color:2', 'flag:3')
+  titles: string[]; // 얻은 업적 키 (중복 없이)
+  intel: { round: number; what: IntelWhat }[]; // 지금 회차부터 산 정보
+}
 export interface Standing { id: number; pts: number; wins: number }
 export interface SeasonInfo {
   season: number;
-  players: { name: string; money: number; trophies: number[] /* 1·2·3위 횟수 */ }[];
+  players: { name: string; look: Look; money: number; trophies: number[] /* 1·2·3위 횟수 */ }[];
   drivers: Standing[];
   teams: Standing[];
 }
-export interface FameRow { season: number; kind: 'money' | 'driver' | 'team'; rank: number; who: string; value: number }
+export interface FameRow { season: number; kind: 'money' | 'driver' | 'team'; rank: number; who: string; value: number; look: Look | null /* money 줄만 */ }
+
+/** 산 사람에게만 보내는 다음 회차 숨은 값 */
+export type IntelData =
+  | { what: 'weather'; chance: number }
+  | { what: 'tyres'; plan: { start: Tyre; pitLap: number }[] }
+  | { what: 'form'; condition: number[] };
+
+export interface SponsorInfo {
+  season: number;
+  teams: { team: number; total: number; boost: number; rank: number; mult: number; top: { name: string; look: Look; amount: number }[] }[];
+  mine: { team: number; amount: number; weight: number }[];
+}
+export type SpendError = 'login' | 'auth' | 'bad' | 'small' | 'money' | 'closed' | 'opener' | 'owned';
