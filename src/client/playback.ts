@@ -12,9 +12,11 @@ export interface CarState {
   retired: boolean;
   finished: boolean;
   inPit: boolean;
+  pitLeft: number | null; // 피트에 멈춰 있는 남은 초 (잃은 시간이 있는 기록만)
 }
 
-const PIT_SHOW = 4; // 피트에 들어간 뒤 이만큼 "피트" 로 보인다
+const PIT_SHOW = 4; // 잃은 시간이 없는 옛 기록: 피트에 들어간 뒤 이만큼 "피트" 로 보인다
+const STOP_MAX = 0.7; // 멈춘 시간은 그 구간 시간의 이 비율까지 (세이프티카 중 피트는 구간이 짧다)
 
 export function carStates(pub: RoundPublic, race: TimelineSlice, t: number): CarState[] {
   const tt = Math.max(0, Math.min(t, race.upTo));
@@ -29,19 +31,25 @@ export function carStates(pub: RoundPublic, race: TimelineSlice, t: number): Car
     const retired = (outAt.get(car) ?? Infinity) <= tt;
     let dist = k / segs;
     const next = c[i];
-    if (!retired && k < total && next !== undefined) {
-      const t0 = k === 0 ? 0 : c[i - 1];
-      const d0 = k === 0 ? -(slot.get(car) ?? 0) * GRID_GAP : dist;
-      dist = d0 + ((1 / segs + (k === 0 ? -d0 : 0)) * (tt - t0)) / (next - t0);
-    } else if (k === 0) dist = -(slot.get(car) ?? 0) * GRID_GAP;
     let tyre = race.startTyre[car];
     let inPit = false;
+    let pitLeft: number | null = null;
+    let stopEnd = -Infinity; // 이 구간이 피트로 시작했으면 멈춤이 끝나는 시각
     for (const p of race.pits)
       if (p.car === car && p.t <= tt) {
         tyre = p.to;
-        inPit = tt < p.t + PIT_SHOW;
+        if (p.loss === undefined) inPit = tt < p.t + PIT_SHOW;
+        else if (k > 0 && p.t === c[i - 1] && next !== undefined) stopEnd = p.t + Math.min(p.loss, STOP_MAX * (next - p.t));
       }
-    return { car, k, last: i > 0 ? c[i - 1] : 0, dist, retired, finished: k >= total, tyre, inPit, out: outAt.get(car) ?? 0 };
+    if (!retired && k < total && next !== undefined) {
+      const t0 = k === 0 ? 0 : Math.max(c[i - 1], stopEnd);
+      const d0 = k === 0 ? -(slot.get(car) ?? 0) * GRID_GAP : dist;
+      if (tt < stopEnd) {
+        inPit = true;
+        pitLeft = stopEnd - tt;
+      } else dist = d0 + ((1 / segs + (k === 0 ? -d0 : 0)) * (tt - t0)) / (next - t0);
+    } else if (k === 0) dist = -(slot.get(car) ?? 0) * GRID_GAP;
+    return { car, k, last: i > 0 ? c[i - 1] : 0, dist, retired, finished: k >= total, tyre, inPit, pitLeft, out: outAt.get(car) ?? 0 };
   });
 
   let order: typeof rows;
@@ -60,7 +68,7 @@ export function carStates(pub: RoundPublic, race: TimelineSlice, t: number): Car
       if (r === lead) gap = 0;
       else if (r.k > 0 && leadAt(r.k) !== undefined) gap = Math.round((r.last - leadAt(r.k)) * 10) / 10;
     }
-    return { car: r.car, pos: i + 1, dist: r.dist, gap, tyre: r.tyre, retired: r.retired, finished: r.finished, inPit: r.inPit };
+    return { car: r.car, pos: i + 1, dist: r.dist, gap, tyre: r.tyre, retired: r.retired, finished: r.finished, inPit: r.inPit, pitLeft: r.pitLeft };
   });
 }
 

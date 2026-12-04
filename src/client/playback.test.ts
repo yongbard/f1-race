@@ -74,3 +74,50 @@ test('젖은 정도는 기록 점 사이 선형', () => {
   expect(wetAt(full, (a.t + b.t) / 2)).toBeCloseTo((a.wetness + b.wetness) / 2, 6);
   expect(wetAt(full, 0)).toBe(w[0].wetness);
 });
+
+// 피트에서 잃는 시간 동안 차가 멈춰 있다 (5단계)
+const stopPit = (t: ReturnType<typeof runRace>) => t.pits.find((p) => {
+  const c = t.cross[p.car], b = c.indexOf(p.t);
+  return b >= 0 && b + 1 < c.length && !t.retires.some((r) => r.car === p.car);
+});
+test('피트 기록에는 잃은 시간이 있다 (0.3 ~ 5초)', () => {
+  let n = 0;
+  for (let i = 0; i < 200; i++) {
+    const { pub: p, secret } = makeRound(i, i * 3 + 1, i * 5 + 2, zero);
+    for (const x of runRace(p, secret, i * 7 + 3, zero).pits) {
+      n++;
+      expect(x.loss).toBeGreaterThanOrEqual(0.3);
+      expect(x.loss).toBeLessThanOrEqual(5);
+    }
+  }
+  expect(n).toBeGreaterThan(50);
+});
+test('피트한 차는 잃은 시간 동안 멈춰 있고, 그 뒤 다음 경계 시각에 다음 경계에 있다', () => {
+  const { pub: p, tl: t } = pick((x) => !!stopPit(x));
+  const s = sliceTimeline(t, -1, RACE_SECONDS);
+  const pit = stopPit(t)!;
+  const c = t.cross[pit.car], b = c.indexOf(pit.t);
+  const stop = Math.min(pit.loss!, 0.7 * (c[b + 1] - c[b]));
+  const at = (tt: number) => carStates(p, s, tt).find((x) => x.car === pit.car)!;
+  const a = at(pit.t + 0.05), m = at(pit.t + stop - 0.05);
+  expect(a.inPit).toBe(true);
+  expect(m.inPit).toBe(true);
+  expect(m.dist).toBeCloseTo(a.dist, 9);
+  expect(a.pitLeft!).toBeGreaterThan(m.pitLeft!);
+  const after = at(pit.t + stop + 0.05);
+  expect(after.inPit).toBe(false);
+  expect(after.pitLeft).toBeNull();
+  expect(after.dist).toBeGreaterThan(a.dist);
+  expect(at(c[b + 1]).dist).toBeCloseTo((b + 2) / t.segs, 6);
+});
+test('잃은 시간이 없는 옛 피트 기록은 예전처럼 움직인다', () => {
+  const { pub: p, tl: t } = pick((x) => !!stopPit(x));
+  const old = { ...t, pits: t.pits.map(({ car, t: tt, to }) => ({ car, t: tt, to })) };
+  const s = sliceTimeline(old, -1, RACE_SECONDS);
+  const pit = stopPit(t)!;
+  const a = carStates(p, s, pit.t + 0.05).find((x) => x.car === pit.car)!;
+  const b = carStates(p, s, pit.t + 0.5).find((x) => x.car === pit.car)!;
+  expect(b.dist).toBeGreaterThan(a.dist);
+  expect(b.inPit).toBe(true);
+  expect(b.pitLeft).toBeNull();
+});

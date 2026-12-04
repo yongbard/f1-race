@@ -12,7 +12,7 @@ export interface Timeline {
   segs: number;
   cross: number[][]; // 차마다 구간 경계 1, 2, … 통과 시각 (경기 시작부터 초)
   startTyre: Tyre[];
-  pits: { car: number; t: number; to: Tyre }[]; // t = 피트에 들어간 바퀴 끝 통과 시각
+  pits: { car: number; t: number; to: Tyre; loss?: number }[]; // t = 피트에 들어간 바퀴 끝 통과 시각, loss = 잃은 초 (5단계부터, 화면이 그만큼 세워 둔다)
   retires: { car: number; t: number; reason: 'crash' | 'failure' }[];
   sc: { from: number; to: number }[];
   wet: { t: number; wetness: number }[]; // 젖은 정도의 변곡점, 첫 점 t=0
@@ -137,7 +137,7 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
         if (to !== 'W') stopped[c] = 1;
         tyre[c] = to;
         age[c] = 0;
-        pits.push({ car: c, t: now, to });
+        pits.push({ car: c, t: now, to, loss: Math.round(extra * 100) / 100 });
       }
     }
 
