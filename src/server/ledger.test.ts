@@ -270,7 +270,7 @@ test('보상금은 돈 순위 전에, 두 번 마감해도 한 번', () => {
   expect(money('u1')).toBe(1000);
 });
 
-test('메인 스폰서는 후원금이 가장 큰 사람, 같으면 먼저 낸 사람', () => {
+test('메인 스폰서는 몫이 가장 큰 사람, 같으면 먼저 낸 사람', () => {
   L.ensurePlayer(db, 'u2', 'efgh2', NOW);
   L.sponsor(db, 'u2', 5, 100, S0 + 1000);
   L.sponsor(db, 'u1', 5, 100, S0 + 2000);
@@ -308,4 +308,25 @@ test('sponsorInfo: 팀별 합·효과·순위·배수, 위 3명, 내 후원', ()
   expect(info.teams.find((t) => t.team === 0)!.rank).toBe(2);
   expect(info.mine).toEqual([{ team: 3, amount: 300, weight: sponsorWeight(300, NOW) }]);
   expect(L.sponsorInfo(db, 0, null).mine).toEqual([]);
+});
+
+// ---- 마지막 검토 ----
+test('시즌 마감 전에는 새 시즌 후원을 받지 않는다 (지난 시즌 돈으로 새 시즌 몫을 사지 않게)', () => {
+  const s1 = seasonStartMs(1) + 500; // 개막전 경주 뒤, 시즌 0 마감 알람 전
+  expect(L.sponsor(db, 'u1', 3, 500, s1)).toBe('closed');
+  expect(money('u1')).toBe(1000);
+  L.closeSeason(db, 0);
+  expect(L.sponsor(db, 'u1', 3, 500, s1)).toBeNull();
+  expect(one('SELECT season FROM sponsors')).toEqual({ season: 1 });
+});
+
+test('일요일 밤에 몰아넣은 후원으로는 업적을 받지 않는다', () => {
+  L.ensurePlayer(db, 'u2', 'efgh2', NOW);
+  raw.exec("INSERT INTO standings VALUES (0, 't', 3, 80, 3)");
+  L.sponsor(db, 'u1', 3, 100, S0); // 일찍 조금
+  L.sponsor(db, 'u2', 3, 1000, seasonStartMs(1) - 60_000); // 끝나기 1분 전에 많이 (몫 0)
+  L.closeSeason(db, 0);
+  const keys = (uid: string) => raw.prepare('SELECT key FROM achievements WHERE uid = ? ORDER BY key').all(uid).map((r) => r.key);
+  expect(keys('u1')).toEqual(['champ', 'main:3', 'rank1']);
+  expect(keys('u2')).toEqual(['rank2']);
 });

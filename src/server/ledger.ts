@@ -104,12 +104,14 @@ export function closeSeason(db: Db, season: number): void {
   const table = teamTable(db, season);
   const rank = teamRanks(table);
   const sp = db.exec<{ uid: string; team: number; amount: number; weight: number }>(
-    'SELECT uid, team, amount, weight FROM sponsors WHERE season = ? ORDER BY team, amount DESC, at ASC', season).toArray();
+    'SELECT uid, team, amount, weight FROM sponsors WHERE season = ? ORDER BY team, weight DESC, at ASC', season).toArray();
   const gain: Record<string, number> = {};
   for (const s of sp) gain[s.uid] = (gain[s.uid] ?? 0) + sponsorReturn(s.weight, payoutMult(rank[s.team], EXPECT_RANK[s.team]));
   db.exec('UPDATE players SET money = money + j.value FROM json_each(?) AS j WHERE players.uid = j.key', JSON.stringify(gain));
-  // 2) 후원 업적: 팀마다 후원금 1위(같으면 먼저 낸 사람), 우승 팀의 후원자 모두 (경기가 없었으면 우승 팀도 없다)
+  // 2) 후원 업적은 몫(weight) 기준: 끝나기 직전에 몰아넣은 돈은 마감 뒤 1,000 으로 돌아가 공짜이므로 업적을 주지 않는다
+  //    팀마다 몫 1위(같으면 먼저 낸 사람), 우승 팀에 몫 MIN_SPONSOR 이상 후원한 사람 모두 (경기가 없었으면 우승 팀도 없다)
   sp.forEach((s, i) => {
+    if (s.weight < MIN_SPONSOR) return;
     if (i === 0 || sp[i - 1].team !== s.team) db.exec(ach, s.uid, `main:${s.team}`, season);
     if (table.length && rank[s.team] === 1) db.exec(ach, s.uid, 'champ', season);
   });
@@ -148,6 +150,8 @@ export function sponsor(db: Db, uid: string, team: number, amount: number, now: 
   if (!Number.isInteger(team) || team < 0 || team >= TEAMS.length || !Number.isInteger(amount)) return 'bad';
   if (amount < MIN_SPONSOR) return 'small';
   if (amount > money) return 'money';
+  // 새 시즌 첫 몇 초(개막전 출발 ~ 지난 시즌 마감 알람)에는 지난 시즌 돈이 남아 있다: 새 시즌 몫을 그 돈으로 사지 않게
+  if (meta(db).get('closed_season')! < seasonOf(roundAt(now)) - 1) return 'closed';
   db.exec(`INSERT INTO sponsors(season, uid, team, amount, weight, at) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(season, uid, team) DO UPDATE SET amount = amount + excluded.amount, weight = weight + excluded.weight`,
   seasonOf(roundAt(now)), uid, team, amount, sponsorWeight(amount, now), now);

@@ -11,7 +11,7 @@ const pct = (b: number) => `+${(b * 100).toFixed(2)}%`;
 
 export const SPONSOR_MSG: Record<string, string> = {
   small: `${MIN_SPONSOR} 이상 넣어 주세요`, money: '돈이 모자라요', login: '로그인이 필요해요', auth: '다시 로그인해 주세요',
-  network: '연결이 안 돼요', bad: '후원할 수 없어요',
+  network: '연결이 안 돼요', bad: '후원할 수 없어요', closed: '시즌 마감 중이에요, 잠시 뒤에 해 주세요',
 };
 
 /** 지금 내면 시즌 끝에 돌려받을 돈 (지금 순위 기준, 서버와 같은 계산) */
