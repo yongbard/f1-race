@@ -18,7 +18,7 @@ import { settledNow } from './settle';
 import { renderMe } from './ui/me';
 import { renderIntel } from './ui/intel';
 import { renderSponsor, openSponsorSheet } from './ui/sponsor';
-import type { BetView, FameRow, SeasonInfo, SponsorInfo } from '../shared/protocol';
+import type { BetView, FameRow, Look, SeasonInfo, SponsorInfo } from '../shared/protocol';
 import type { IntelWhat } from '../shared/spend';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -113,8 +113,19 @@ function drawMe() {
     ...meData, me: state?.me ?? null, now: net.serverNow(), canLogin: !!auth,
     onLogin: () => auth && openLogin(auth),
     onLogout: () => void auth?.signOut(),
+    onShop: (item: string) => void spend({ t: 'shop', item }),
+    onWear: (look: Look) => void spend({ t: 'wear', look }),
   });
 }
+// 꾸미기 사기·달기: 바로 sync 로 돈·모양을 받고 내 정보 탭을 다시 그린다
+const DECO_MSG: Record<string, string> = { money: '돈이 모자라요', owned: '이미 있어요', network: '연결이 안 돼요', bad: '달 수 없어요' };
+async function spend(msg: { t: 'shop'; item: string } | { t: 'wear'; look: Look }) {
+  const r = await net.request(msg);
+  if (!r.ok) return toast(DECO_MSG[r.code ?? ''] ?? '할 수 없어요');
+  net.refresh();
+  setTimeout(() => { if (tab === 'me') { drawMe(); void loadMe(); } }, 500);
+}
+
 async function loadMe() {
   const [s, f, h] = await Promise.all([
     net.request({ t: 'info', what: 'season' }),

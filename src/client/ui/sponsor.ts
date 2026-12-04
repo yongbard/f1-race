@@ -4,9 +4,9 @@ import { EXPECT_RANK, TEAMS } from '../../sim/grid';
 import { MIN_SPONSOR, sponsorReturn, sponsorWeight } from '../../shared/spend';
 import type { Me, SponsorInfo } from '../../shared/protocol';
 import type { Answer } from '../net';
+import { lookName } from './look';
 
 const won = (n: number) => n.toLocaleString('ko-KR');
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const pct = (b: number) => `+${(b * 100).toFixed(2)}%`;
 
 export const SPONSOR_MSG: Record<string, string> = {
@@ -21,7 +21,7 @@ export function sponsorHtml(info: SponsorInfo, canPick: boolean): string {
   const mine = new Map(info.mine.map((m) => [m.team, m.amount]));
   const rows = [...info.teams].sort((a, b) => a.rank - b.rank).map((t) => {
     const team = TEAMS[t.team];
-    const top = t.top.map((p, i) => `${i + 1} ${esc(p.name)} ${won(p.amount)}`).join(' · ');
+    const top = t.top.map((p, i) => `${i + 1} ${lookName(p.name, p.look)} ${won(p.amount)}`).join(' · ');
     const my = mine.get(t.team);
     return `<div class="sp${canPick ? ' pick' : ''}${my ? ' mine' : ''}" data-team="${t.team}">` +
       `<div class="row"><span class="pos">${t.rank}</span><span class="bar" style="background:${team.color}"></span>` +

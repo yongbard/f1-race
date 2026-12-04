@@ -134,3 +134,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
 .sp.pick:active { background: #26262e; }
 .sp.mine { box-shadow: inset 3px 0 0 var(--mine); padding-left: 6px; }
 .sp-top { padding: 0 0 6px 38px !important; font-size: 10px; }
+
+/* 꾸민 이름, 꾸미기 */
+.flag { margin-right: 2px; }
+.title { color: var(--mine); font-size: 10px; }
