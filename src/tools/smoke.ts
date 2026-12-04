@@ -1,4 +1,4 @@
-// 서버 확인: sync 두 번(6초 간격)으로 이어 받기를 보고, 토큰을 주면 로그인 → 다음 회차에 100 걸기 → 내 돈·베팅 → 시즌 순위까지 본다.
+// 서버 확인: sync 두 번(6초 간격)으로 이어 받기를 보고, 토큰을 주면 로그인 → 다음 회차에 100 걸기 → 취소 → 내 돈·베팅 → 순위, 후원, 정보, 관리자 거절까지 본다.
 // npm run smoke [-- 주소 [토큰]]   로컬 dev 서버는 토큰 dev:{아이디} (.dev.vars 의 DEV_AUTH=1)
 import type { ServerMsg, StateMsg, Reply, SeasonInfo, SponsorInfo, IntelData } from '../shared/protocol';
 import { DRIVERS } from '../sim/grid';
@@ -53,16 +53,27 @@ ws.addEventListener('open', async () => {
     const after = await sync(-1);
     show(after);
     check(after.me!.money === before - 100 && after.me!.bets.some((x) => x.round === next.round && x.car === fav), '돈 100 빠지고 내 베팅에 보임');
+    check('notice' in after, `상태에 공지 칸 (${JSON.stringify(after.notice)})`);
+    // 4단계: 출발 전 취소 → 돈이 돌아온다 (다시 걸어 둔다)
+    const mineBet = after.me!.bets.find((x) => x.round === next.round && x.car === fav)!;
+    const cx = await ask({ t: 'cancel', bet: mineBet.id });
+    check(cx.ok && (await sync(-1)).me!.money === before, `출발 전 취소 → 돈 돌아옴 ${cx.code ?? ''}`);
+    await ask({ t: 'bet', bet: { round: next.round, kind: 'win', car: fav, other: null, stake: 100 } });
     const info = await ask({ t: 'info', what: 'season' });
     check(!!(info.data as SeasonInfo).players.some((p) => p.name === after.me!.name), '시즌 순위에 내 이름');
     const bad = await ask({ t: 'bet', bet: { round: after.cur.round, kind: 'win', car: fav, other: null, stake: 100 } });
     check(!bad.ok && bad.code === 'closed', `지금 회차 베팅은 거절 (${bad.code})`);
-    // 3단계: 후원, 정보 (같은 정보는 두 번 돈을 빼지 않음), 꾸미기
+    // 1시간 후원 (그 시간 마지막 경기 출발 뒤면 closed), 정보 (같은 정보는 두 번 돈을 빼지 않음), 꾸미기, 관리자 거절
+    const si0 = (await ask({ t: 'info', what: 'sponsor' })).data as SponsorInfo;
     const m0 = (await sync(-1)).me!.money;
     const sp = await ask({ t: 'sponsor', team: 3, amount: 50 });
-    check(sp.ok && (await sync(-1)).me!.money === m0 - 50, `후원 50 → 돈 줄어듦 ${sp.code ?? ''}`);
-    const si = await ask({ t: 'info', what: 'sponsor' });
-    check(!!(si.data as SponsorInfo).mine.some((x) => x.team === 3 && x.amount >= 50), '후원 정보에 내 후원');
+    if (si0.open) {
+      check(sp.ok && (await sync(-1)).me!.money === m0 - 50, `후원 50 → 돈 줄어듦 ${sp.code ?? ''}`);
+      const si = await ask({ t: 'info', what: 'sponsor' });
+      check(!!(si.data as SponsorInfo).mine.some((x) => x.team === 3 && x.amount >= 50), '후원 정보에 내 후원');
+    } else check(!sp.ok && sp.code === 'closed', `마감 뒤 후원은 거절 (${sp.code})`);
+    const ad = await ask({ t: 'admin', op: { op: 'status' } });
+    check(!ad.ok && ad.code === 'bad', `관리자가 아니면 관리 거절 (${ad.code})`);
     const m1 = (await sync(-1)).me!.money;
     const f1 = await ask({ t: 'intel', round: next.round, what: 'form' });
     const m2 = (await sync(-1)).me!.money;
