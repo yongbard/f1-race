@@ -46,6 +46,12 @@ test('같은 입력은 같은 타임라인', () => {
   expect(race(3).tl).toEqual(race(3).tl);
 });
 
+test('추월이 있어 맨 앞 출발이 너무 자주 이기지 않는다 (30 ~ 48%, 추월 적을 때 59%, 사용자 결정)', () => {
+  const pole = many.filter(({ pub, tl }) => tl.finish[0] === pub.grid[0]).length / many.length;
+  expect(pole).toBeGreaterThan(0.3);
+  expect(pole).toBeLessThan(0.48);
+});
+
 test('타임라인이 유효하다', () => {
   for (const { tl } of many.slice(0, 300)) {
     expect([...tl.finish].sort((a, b) => a - b)).toEqual([...Array(22).keys()]);

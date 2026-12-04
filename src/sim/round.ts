@@ -51,7 +51,8 @@ export function paceOf(car: number, c: PaceCtx): number {
 const CHANGE: Record<Weather, [number, number]> = { sun: [0.05, 0.2], cloud: [0.25, 0.6], rain: [0.3, 0.7] };
 
 export function sampleSecret(weather: Weather, rng: Rng): RoundSecret {
-  const condition = DRIVERS.map(() => rng.normal() * 0.2); // 0.4 면 컨디션 정보 하나로 500 걸 때 회차당 +1,120 (src/tools/intelvalue.ts)
+  // 0.4 면 컨디션 정보 하나로 500 걸 때 회차당 +1,120. 추월을 늘린 뒤(4단계) 0.2 면 300 걸 때 +770, 0.04 면 +111 (src/tools/intelvalue.ts)
+  const condition = DRIVERS.map(() => rng.normal() * 0.04);
   const [lo, hi] = CHANGE[weather];
   const changeChance = lo + rng.next() * (hi - lo);
   // 마른 날 세 계획: 소프트 끝까지, 하드 끝까지, 소프트 → 1·2바퀴 끝 피트 → 소프트

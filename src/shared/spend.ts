@@ -5,10 +5,9 @@ import { ROUND_LIMIT, betLimit, hourAt } from './economy';
 
 export type IntelWhat = 'weather' | 'tyres' | 'form';
 export const INTEL_WHATS: IntelWhat[] = ['weather', 'tyres', 'form'];
-// 측정: npm run intelvalue -- 600 (2026-12-04, 3바퀴, 한도 300 을 걸 때 회차당 평균 이익): weather +6(표준오차 35),
-// tyres +277(45), form +133(45). 가격 = 평균 이익 × 1.5 를 10 단위로 올림, 최소 20 (정보만 사서는 이득이 안 나게, 4단계 설계 5.5).
-// 타이어는 그러면 420 이라 한 경기 한도 300 보다 비싸 → 사용자 결정으로 280 (한도를 다 걸 때 평균 이익과 비슷)
-export const INTEL_PRICE: Record<IntelWhat, number> = { weather: 20, tyres: 280, form: 200 };
+// 측정: npm run intelvalue -- 400 (2026-12-04, 3바퀴·추월 많이·컨디션 폭 0.04, 한도 300 을 걸 때 회차당 평균 이익):
+// weather -30(표준오차 28), tyres +71(44), form +111(43). 가격 = 평균 이익 × 1.5 를 10 단위로 올림, 최소 20 (정보만 사서는 이득이 안 나게, 4단계 설계 5.5)
+export const INTEL_PRICE: Record<IntelWhat, number> = { weather: 20, tyres: 110, form: 170 };
 
 /** 그 회차의 정보 가격: 베팅 한도에 비례 (최종전은 한도가 10배라 정보 값도 10배) */
 export const intelPrice = (what: IntelWhat, round: number) => (INTEL_PRICE[what] * betLimit(round)) / ROUND_LIMIT;
@@ -40,9 +39,9 @@ export function sponsorTarget(now: number): number | null {
 }
 
 // 1시간 팀 1위 배수 = (1 / 확률) × (1 - 수수료 0.1), 소수 둘째 자리. 팀 번호 순.
-// 확률: npm run spread -- 6000 (2026-12-04, 9만 경기, SPREAD 0.17, 우승 수 기준)
-// 27.1 19.1 19.2 16.7 3.2 5.9 2.6 1.5 1.7 1.8 1.5 %
-export const SPONSOR_ODDS: readonly number[] = [3.32, 4.71, 4.69, 5.39, 28.13, 15.25, 34.62, 60, 52.94, 50, 60];
+// 확률: npm run spread -- 6000 (2026-12-04, 9만 경기, SPREAD 0.09, 추월 0.75, 컨디션 0.04, 우승 수 기준)
+// 32.4 19.3 23.6 14.6 2.3 3.8 1.3 0.5 1.4 0.6 0.6 % (100 이 상한)
+export const SPONSOR_ODDS: readonly number[] = [2.78, 4.66, 3.81, 6.16, 39.13, 23.68, 69.23, 100, 64.29, 100, 100];
 export const BOOST_HALF = 1000; // 그 시간 팀 후원금 합이 이만큼이면 효과가 상한의 절반
 
 /** 팀 후원금 합 → 구간 시간을 줄이는 비율 (0 ~ BOOST_MAX) */

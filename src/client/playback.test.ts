@@ -11,7 +11,9 @@ function pick(ok: (tl: ReturnType<typeof runRace>) => boolean) {
     if (ok(tl)) return { pub, tl };
   }
 }
-const { pub, tl } = pick(t => t.retires.length > 0 && t.pits.length > 0 && t.wet.length > 1);
+// 타이어 종류가 바뀌는 피트가 있는 경기 (새 소프트로만 바꾸는 피트는 종류가 같다)
+const changes = (t: ReturnType<typeof runRace>) => t.pits.filter((p) => p.to !== t.startTyre[p.car]);
+const { pub, tl } = pick(t => t.retires.length > 0 && changes(t).length > 0 && t.wet.length > 1);
 const full = sliceTimeline(tl, -1, RACE_SECONDS);
 
 test('출발 전에는 그리드 순서', () => {
@@ -40,7 +42,7 @@ test('리타이어 뒤에는 retired 이고 맨 뒤', () => {
   expect(sts.slice(firstOut).every(s => s.retired)).toBe(true);
 });
 test('피트 시각 뒤 타이어가 바뀐다', () => {
-  const p = tl.pits[0];
+  const p = changes(tl)[0];
   expect(carStates(pub, full, p.t - 0.01).find(s => s.car === p.car)!.tyre).not.toBe(p.to);
   const after = carStates(pub, full, p.t + 0.5).find(s => s.car === p.car)!;
   expect(after.tyre).toBe(p.to);

@@ -25,7 +25,8 @@ export interface Tuning {
   passBase: number; // 추월 기본 확률
 }
 
-export const DEFAULT_TUNING: Tuning = { incident: 0.0017, scChance: 0.5, passBase: 0.15 };
+// passBase 0.75: 3바퀴에서 맨 앞 출발 우승 59% → 약 43%, 선두 바뀜 0.7 → 약 2번/판 (사용자 결정 2026-12-04 '추월 많이'). 0.85 도 42% 로 더 안 줄어든다
+export const DEFAULT_TUNING: Tuning = { incident: 0.0017, scChance: 0.5, passBase: 0.75 };
 
 const NOISE = 0.04; // 구간 시간 잡음 (초)
 const SC_SEG = 6.5; // 세이프티카 중 구간 시간

@@ -47,7 +47,7 @@ test('칭호 글', () => {
 
 test('정보 가격은 그 회차 베팅 한도에 비례 (최종전 10배)', () => {
   // 측정한 평균 이익 × 1.5 이상 (npm run intelvalue -- 600, 한도 300): 날씨 +6, 타이어 +277, 컨디션 +133
-  expect(S.INTEL_PRICE).toEqual({ weather: 20, tyres: 280, form: 200 }); // 타이어는 한 경기 한도 300 아래로 (사용자 결정)
+  expect(S.INTEL_PRICE).toEqual({ weather: 20, tyres: 110, form: 170 }); // 추월을 늘린 뒤 다시 잰 값 (모두 한 경기 한도 300 아래)
   expect(S.intelPrice('form', 601)).toBe(S.INTEL_PRICE.form);
   expect(S.intelPrice('form', 359)).toBe(S.INTEL_PRICE.form * 10);
   expect(S.intelPrice('weather', 359 + 360)).toBe(S.INTEL_PRICE.weather * 10);
