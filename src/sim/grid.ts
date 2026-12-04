@@ -25,8 +25,9 @@ export interface Driver {
 // 0.17: 경기 우승 맥라렌 15.2% ~ 캐딜락 5.6%, 1시간 1위(우승 수) 맥라렌 28.1% ~ 알핀 1.1%. 1 이면 36.9%, 92.5%
 export const SPREAD = 0.17;
 
-// 팀 후원 효과의 최대값 (구간 시간 비율로 줄여 줌). 측정: npm run boostcheck (HISTORY 2026-12-04)
-export const BOOST_MAX = 0.0003;
+// 팀 후원 효과의 최대값 (구간 시간 비율로 줄여 줌). 배수가 고정이라 효과가 크면 약팀에 몰아 큰 배수를 쉽게 터뜨린다.
+// 측정 npm run boostcheck -- 4000 (2026-12-04): 알핀 1시간 1위 1.55% → 0.0001 에서 1.65%, 0.0002 에서 1.80%. 캐딜락 1.40% → 1.82%, 1.90% (잡음 큼)
+export const BOOST_MAX = 0.0001;
 
 
 const T = (id: string, name: string, color: string, power: number, grip: number, crew: number, strategist: number): Team =>
