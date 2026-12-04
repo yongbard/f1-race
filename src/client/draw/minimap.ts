@@ -1,9 +1,9 @@
-// 위에서 본 미니맵 (160×140): 코스 모양과 모든 차. 내가 건 차는 노란 테두리, 따라가는 차는 노란 네모.
+// 위에서 본 미니맵 (240×210): 코스 모양과 모든 차. 내가 건 차는 노란 테두리, 따라가는 차는 노란 네모.
 import { DRIVERS, TEAMS } from '../../sim/grid';
 import type { Track } from '../../sim/track';
 import type { CarState } from '../playback';
 
-const W = 160, H = 140, PAD = 10;
+const W = 240, H = 210, PAD = 15;
 const px = (p: [number, number]): [number, number] => [PAD + p[0] * (W - 2 * PAD), PAD + p[1] * (H - 2 * PAD)];
 
 function pointAt(track: Track, dist: number): [number, number] {
@@ -19,7 +19,18 @@ export function drawMinimap(c: CanvasRenderingContext2D, track: Track, states: C
   c.fillRect(0, 0, W, H);
   c.lineJoin = 'round';
   c.strokeStyle = '#777';
-  c.lineWidth = 9;
+  c.lineWidth = 14;
+  c.strokeStyle = '#5c5c5c';
+  c.beginPath();
+  track.points.forEach((p, i) => {
+    const [x, y] = px(p);
+    if (i) c.lineTo(x, y);
+    else c.moveTo(x, y);
+  });
+  c.closePath();
+  c.stroke();
+  c.strokeStyle = '#7a7a7a';
+  c.lineWidth = 10;
   c.beginPath();
   track.points.forEach((p, i) => {
     const [x, y] = px(p);
@@ -30,16 +41,16 @@ export function drawMinimap(c: CanvasRenderingContext2D, track: Track, states: C
   c.stroke();
   const [sx, sy] = px(track.points[0]); // 출발선
   c.fillStyle = '#fff';
-  c.fillRect((sx | 0) - 1, (sy | 0) - 4, 2, 8);
+  c.fillRect((sx | 0) - 1, (sy | 0) - 6, 3, 12);
   for (const s of [...states].reverse()) {
     if (s.retired) continue;
     const [x, y] = pointAt(track, Math.max(0, s.dist));
-    c.fillStyle = mine.has(s.car) ? '#ffd166' : '#000'; c.fillRect((x | 0) - 4, (y | 0) - 4, 8, 8);
-    c.fillStyle = TEAMS[DRIVERS[s.car].team].color; c.fillRect((x | 0) - 3, (y | 0) - 3, 6, 6);
+    c.fillStyle = mine.has(s.car) ? '#ffcf3a' : '#000'; c.fillRect((x | 0) - 5, (y | 0) - 5, 10, 10);
+    c.fillStyle = TEAMS[DRIVERS[s.car].team].color; c.fillRect((x | 0) - 4, (y | 0) - 4, 8, 8);
     if (s.car === highlight) {
-      c.strokeStyle = '#ffd166';
+      c.strokeStyle = '#ffcf3a';
       c.lineWidth = 2;
-      c.strokeRect((x | 0) - 6, (y | 0) - 6, 12, 12);
+      c.strokeRect((x | 0) - 8, (y | 0) - 8, 16, 16);
     }
   }
 }

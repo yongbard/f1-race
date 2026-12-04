@@ -72,7 +72,7 @@ export function renderNext(el: HTMLElement, next: Full | null, now: number, ctx:
     : '<p class="dim">배당 계산 중…</p>';
   const used = mine.reduce((a, b) => a + b.stake, 0);
   el.innerHTML =
-    `<div class="next-head"><canvas id="next-map" width="160" height="140"></canvas><div>` +
+    `<div class="next-head"><canvas id="next-map" width="240" height="210"></canvas><div>` +
     `<b>다음 경기</b><p class="dim">${roundLabel(next.round)}</p><p>출발까지 <span id="next-left" class="num">${countdown(next.startAt - now)}</span></p>` +
     `<p>${courseText(pub.track)} · ${WEATHER[pub.weather]}</p></div></div>` +
     myBetsHtml(mine, next.startAt, now) +
