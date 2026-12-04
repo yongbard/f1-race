@@ -17,6 +17,7 @@ import { openBetSheet } from './ui/betsheet';
 import { settledNow } from './settle';
 import { renderMe } from './ui/me';
 import { renderRank } from './ui/rank';
+import { openCard } from './ui/card';
 import { renderIntel } from './ui/intel';
 import { renderSponsor, openSponsorSheet } from './ui/sponsor';
 import { nextBarHtml, noticeHtml, GUIDE_HTML, guideSeen, markGuideSeen, type NextState } from './ui/top';
@@ -151,9 +152,20 @@ async function loadMe() {
   if (tab === 'rank') drawRank();
 }
 function drawRank() {
-  renderRank(rankPanel, { season: meData.season, fame: meData.fame, myName: state?.me?.name ?? null, now: net.serverNow() }, (car) => {
-    setCam(car);
-    selectTab($('tabs'), 'board');
+  renderRank(rankPanel, { season: meData.season, fame: meData.fame, myName: state?.me?.name ?? null, now: net.serverNow() }, openDriverCard);
+}
+
+// 선수 카드: 순위표·랭킹의 선수 줄을 누르면. 오늘 성적은 받아 둔 랭킹에서
+function openDriverCard(car: number) {
+  const ds = meData.season?.drivers ?? [];
+  const i = ds.findIndex((x) => x.id === car);
+  if (!meData.season) void loadMe();
+  openCard(car, {
+    following: cam === car,
+    today: i >= 0 ? ds[i] : null,
+    rank: i >= 0 ? i + 1 : null,
+    onFollow: () => { setCam(car); selectTab($('tabs'), 'board'); },
+    onUnfollow: () => setCam(null),
   });
 }
 
@@ -286,7 +298,7 @@ function tick() {
     camtag.textContent = focus === null ? '중계' : '따라가기';
   }
   if (tab === 'board' && frame % 15 === 1)
-    renderBoard(board, states, cam, (car) => { setCam(car); renderBoard(board, states, cam, setCam, mineIn(r.round)); }, mineIn(r.round));
+    renderBoard(board, states, cam, openDriverCard, mineIn(r.round));
 }
 
 let last = 0;

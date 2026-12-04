@@ -1,4 +1,4 @@
-// 순위표: 순위, 팀 색, 선수 성 + 팀, 타이어, 1위와 차. 줄을 누르면 그 차를 따라간다(다시 누르면 중계). 내가 건 선수는 노란 줄.
+// 순위표: 순위, 팀 색, 선수 성 + 팀, 타이어, 1위와 차. 줄을 누르면 선수 카드(따라가기는 카드 안). 내가 건 선수는 노란 줄.
 import { DRIVERS, TEAMS } from '../../sim/grid';
 import type { CarState } from '../playback';
 import { TYRE_KO } from './ko';
@@ -22,15 +22,13 @@ export function boardHtml(states: CarState[], cam: number | null, mine: Set<numb
         `<span class="gap num">${gapText(s)}</span></div>`
       );
     }).join('') +
-    '<p class="dim hint">선수를 누르면 화면이 그 차를 따라가요</p>';
+    '<p class="dim hint">선수를 누르면 정보를 볼 수 있어요</p>';
 }
 
-export function renderBoard(el: HTMLElement, states: CarState[], cam: number | null, onCam: (car: number | null) => void, mine: Set<number> = new Set()): void {
+export function renderBoard(el: HTMLElement, states: CarState[], cam: number | null, onPick: (car: number) => void, mine: Set<number> = new Set()): void {
   el.innerHTML = boardHtml(states, cam, mine);
   el.onclick = (e) => {
     const row = (e.target as HTMLElement).closest<HTMLElement>('.row[data-car]');
-    if (!row) return;
-    const car = Number(row.dataset.car);
-    onCam(cam === car ? null : car);
+    if (row) onPick(Number(row.dataset.car));
   };
 }

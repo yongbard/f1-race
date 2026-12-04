@@ -167,3 +167,12 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
 .admin h3 { display: flex; align-items: center; gap: 8px; }
 .admin-user .name { white-space: normal; }
 .admin-acts { display: flex; gap: 4px; }
+
+/* 선수 카드 */
+.card h3 { font-size: 13px; font-weight: 600; color: var(--dim); margin: 12px 0 4px; }
+.card .style-row { padding: 4px 0; }
+.card .stat { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.card .stat-name { width: 72px; font-size: 13px; color: var(--dim); }
+.card .stat-bar { flex: 1; height: 8px; background: var(--raised); }
+.card .stat-bar i { display: block; height: 100%; }
+.card .sheet-actions { margin-top: 14px; }
