@@ -17,7 +17,8 @@ import { openBetSheet } from './ui/betsheet';
 import { settledNow } from './settle';
 import { renderMe } from './ui/me';
 import { renderIntel } from './ui/intel';
-import type { BetView, FameRow, SeasonInfo } from '../shared/protocol';
+import { renderSponsor, openSponsorSheet } from './ui/sponsor';
+import type { BetView, FameRow, SeasonInfo, SponsorInfo } from '../shared/protocol';
 import type { IntelWhat } from '../shared/spend';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -45,6 +46,7 @@ auth?.onChange(() => {
   net.reauth();
   renderMoney();
   if (tab === 'me') setTimeout(() => void loadMe(), 1000); // 로그인·로그아웃 뒤 내 기록을 다시
+  if (tab === 'sponsor') setTimeout(() => void loadSponsor(), 1000);
 });
 if (auth) void loginOnStart(auth);
 
@@ -125,6 +127,31 @@ async function loadMe() {
   if (tab === 'me') drawMe();
 }
 
+// 후원 탭: 열 때와 열려 있는 동안 30초마다, 후원한 뒤 바로 서버에 묻는다
+let sponsorInfo: SponsorInfo | null = null;
+function drawSponsor() {
+  renderSponsor(sponsorPanel, sponsorInfo, {
+    me: state?.me ?? null,
+    canLogin: !!auth,
+    onLogin: () => auth && openLogin(auth),
+    onPick: (team) => {
+      const row = sponsorInfo?.teams.find((t) => t.team === team);
+      const me = state?.me;
+      if (!row || !me) return;
+      openSponsorSheet({
+        row, money: me.money, now: net.serverNow(),
+        send: (amount) => net.request({ t: 'sponsor', team, amount }).then((r) => (r.ok && (net.refresh(), void loadSponsor()), r)),
+        onDone: toast,
+      });
+    },
+  });
+}
+async function loadSponsor() {
+  const r = await net.request({ t: 'info', what: 'sponsor' });
+  if (r.ok) sponsorInfo = r.data as SponsorInfo;
+  if (tab === 'sponsor') drawSponsor();
+}
+
 initTabs($('tabs'), (t) => {
   tab = t;
   board.hidden = t !== 'board';
@@ -137,6 +164,11 @@ initTabs($('tabs'), (t) => {
     drawMe();
     void loadMe();
     meTimer = window.setInterval(() => void loadMe(), 30_000);
+  }
+  if (t === 'sponsor') {
+    drawSponsor();
+    void loadSponsor();
+    meTimer = window.setInterval(() => void loadSponsor(), 30_000);
   }
   if (t === 'intel') renderIntel(intel, nextOf(phaseAt(net.serverNow() - DELAY_MS).round), net.serverNow(), intelCtx());
   if (t === 'bet') renderNext(bet, nextOf(phaseAt(net.serverNow() - DELAY_MS).round), net.serverNow(), nextCtx());

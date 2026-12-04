@@ -126,3 +126,11 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
 .intel .row span:last-child { white-space: nowrap; }
 .odd.good { color: #7ce38b; }
 .odd.bad { color: #ff6b6b; }
+
+/* 후원 탭 */
+.sp { border-bottom: 1px solid var(--line); }
+.sp .row { border-bottom: none; }
+.sp.pick { cursor: pointer; }
+.sp.pick:active { background: #26262e; }
+.sp.mine { box-shadow: inset 3px 0 0 var(--mine); padding-left: 6px; }
+.sp-top { padding: 0 0 6px 38px !important; font-size: 10px; }
