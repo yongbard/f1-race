@@ -1,5 +1,5 @@
 import { betText, seasonLeft, titlesHtml } from './me';
-import { DRIVERS, TEAMS } from '../../sim/grid';
+import { DRIVERS } from '../../sim/grid';
 
 const b = (kind: 'win' | 'top3' | 'h2h', car: number, other: number | null = null) =>
   ({ id: 1, round: 600, kind, car, other, stake: 10, odds: 1.8, payout: null });
@@ -16,10 +16,10 @@ test('시즌(오늘) 남은 시간', () => {
 });
 
 test('얻은 칭호를 목록으로 그리고 단 것을 표시한다', () => {
-  const html = titlesHtml(['main:3', 'rank1'], 'rank1');
-  expect(html).toContain(`${TEAMS[3].name} 메인 스폰서`);
+  const html = titlesHtml(['patron', 'rank1'], 'rank1');
+  expect(html).toContain('오늘의 큰손');
   expect(html).toContain('시즌 챔피언');
   expect(html).toMatch(/class="chip on"[^>]*data-title="rank1"/);
-  expect(html).not.toMatch(/class="chip on"[^>]*data-title="main:3"/);
+  expect(html).not.toMatch(/class="chip on"[^>]*data-title="patron"/);
   expect(titlesHtml([], null)).toContain('시즌이 끝나면');
 });

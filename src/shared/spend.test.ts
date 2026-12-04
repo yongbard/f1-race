@@ -1,47 +1,30 @@
 import * as S from './spend';
-import { seasonStartMs } from './economy';
-import { BOOST_MAX, TEAMS } from '../sim/grid';
+import { hourAt } from './economy';
+import { BOOST_MAX } from '../sim/grid';
 
-test('보상 배수: 순위 + 오른 만큼, 0.5 ~ 2배', () => {
-  expect(S.payoutMult(1, 1)).toBe(1.5); // McLaren 1위 지킴
-  expect(S.payoutMult(2, 1)).toBe(1.2); // McLaren 1 → 2위
-  expect(S.payoutMult(1, 4)).toBe(2); // Mercedes 4 → 1위 (상한)
-  expect(S.payoutMult(6, 11)).toBe(2); // Cadillac 11 → 6위
-  expect(S.payoutMult(11, 11)).toBe(0.5);
-  expect(S.payoutMult(11, 1)).toBe(0.5); // 하한
-  expect(S.payoutMult(5, 5)).toBe(1.1);
-  expect(S.payoutMult(3, 2)).toBe(1.1);
+const kst = (t: string) => Date.parse(t + '+09:00');
+test('후원받는 시간: 다음 1시간, 그 시간 마지막 경기(56분) 출발부터 마감, 23시에도 받는다', () => {
+  expect(S.sponsorTarget(kst('2026-12-03T13:10:00'))).toBe(hourAt(kst('2026-12-03T14:00:00')));
+  expect(S.sponsorTarget(kst('2026-12-03T13:55:59'))).toBe(hourAt(kst('2026-12-03T14:00:00')));
+  expect(S.sponsorTarget(kst('2026-12-03T13:56:00'))).toBeNull();
+  expect(S.sponsorTarget(kst('2026-12-03T23:10:00'))).toBe(hourAt(kst('2026-12-04T00:00:00')));
+  expect(S.sponsorTarget(kst('2026-12-04T00:10:00'))).toBe(hourAt(kst('2026-12-04T01:00:00')));
+  expect(S.hourOfRound(14)).toBe(0);
+  expect(S.hourOfRound(15)).toBe(1);
+  expect(S.ROUNDS_PER_HOUR).toBe(15);
 });
 
-test('일요일 밤 후원은 몫이 거의 없다', () => {
-  const s1 = seasonStartMs(1);
-  expect(S.sponsorWeight(1000, seasonStartMs(0))).toBe(1000);
-  expect(S.sponsorWeight(1000, (seasonStartMs(0) + s1) / 2)).toBe(500);
-  expect(S.sponsorWeight(1000, s1 - 60_000)).toBe(0); // 1분 남음: 1000 × 1/10080 → 0
-  expect(S.sponsorWeight(1000, s1)).toBe(1000); // 새 시즌 시작
+test('후원 배수표: 11팀, 범위 안, 강팀일수록 낮다', () => {
+  expect(S.SPONSOR_ODDS).toHaveLength(11);
+  for (const o of S.SPONSOR_ODDS) { expect(o).toBeGreaterThanOrEqual(1.01); expect(o).toBeLessThanOrEqual(100); }
+  expect(S.SPONSOR_ODDS[0]).toBe(Math.min(...S.SPONSOR_ODDS)); // 맥라렌
+  expect(S.SPONSOR_ODDS[0]).toBeLessThan(S.SPONSOR_ODDS[10]);
 });
 
-test('돌려받는 돈은 정수', () => {
-  expect(S.sponsorReturn(1000, 1.5)).toBe(1500);
-  expect(S.sponsorReturn(333, 1.1)).toBe(366);
-  expect(S.sponsorReturn(1000, 1.2)).toBe(1200);
-  expect(S.sponsorReturn(0, 2)).toBe(0);
-});
-
-test('후원 효과는 상한 1% 를 넘지 않는다', () => {
-  expect(BOOST_MAX).toBe(0.01);
+test('후원 효과는 상한을 넘지 않고, 절반값에서 상한의 절반', () => {
   expect(S.boostOf(0)).toBe(0);
-  expect(S.boostOf(20000)).toBe(0.005);
-  expect(S.boostOf(1e12)).toBeLessThanOrEqual(0.01);
-});
-
-test('팀 순위: 점수 없는 팀은 뒤에 번호 순', () => {
-  const r = S.teamRanks([{ id: 3, pts: 50, wins: 2 }, { id: 0, pts: 40, wins: 1 }]);
-  expect(r).toHaveLength(11);
-  expect(r[3]).toBe(1);
-  expect(r[0]).toBe(2);
-  expect(r[1]).toBe(3);
-  expect(r[10]).toBe(11);
+  expect(S.boostOf(S.BOOST_HALF)).toBe(Math.round((BOOST_MAX / 2) * 1e5) / 1e5);
+  expect(S.boostOf(1e12)).toBeLessThanOrEqual(BOOST_MAX);
 });
 
 test('물건 가격: 모르는 물건은 null', () => {
@@ -53,8 +36,9 @@ test('물건 가격: 모르는 물건은 null', () => {
 });
 
 test('칭호 글', () => {
-  expect(S.titleText('main:0')).toBe(`${TEAMS[0].name} 메인 스폰서`);
-  expect(S.titleText('champ')).toBe('후원 팀 시즌 우승');
+  expect(S.titleText('patron')).toBe('오늘의 큰손');
+  expect(S.titleText('main:0')).toBeNull(); // 3단계 칭호는 없앴다
+  expect(S.titleText('champ')).toBeNull();
   expect(S.titleText('rank1')).toBe('시즌 챔피언');
   expect(S.titleText('rank3')).toBe('시즌 3위');
   expect(S.titleText('main:11')).toBeNull();

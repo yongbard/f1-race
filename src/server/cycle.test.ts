@@ -5,7 +5,7 @@ import { SETTLE_MS } from '../shared/economy';
 const T = roundStart(600);
 const S = (o: Record<number, Status>) => new Map(Object.entries(o).map(([k, v]) => [Number(k), v]));
 const W = (status: Map<number, Status>, o: Partial<World> = {}): World =>
-  ({ status, grantedHour: 1e9, closedSeason: 1e9, ...o }); // 기본은 지급·마감할 것 없음
+  ({ status, grantedHour: 1e9, closedSeason: 1e9, paidHour: 1e9, ...o }); // 기본은 지급·마감·후원 정산할 것 없음
 
 test('처음 켜지면 지금 회차를 준비', () => {
   expect(nextAction(T + 5000, W(S({}))).action).toEqual({ kind: 'prep', round: 600 });
@@ -59,4 +59,20 @@ test('마감보다 지난 시즌 마지막 회차 정산이 먼저', () => {
   const now = roundStart(360) + 60_000;
   const w = W(S({ 359: 'raced', 360: 'raced' }), { grantedHour: 24, closedSeason: -1 });
   expect(nextAction(now, w).action).toEqual({ kind: 'settle', round: 359 });
+});
+
+// 4단계: 1시간 후원 정산. 시간 h 의 마지막 회차 = (h + 1) * 15 - 1
+test('1시간 정산은 그 시간 마지막 회차가 정산된 뒤, 밀리면 한 시간씩 차례로', () => {
+  const now = roundStart(600) + 9000; // 40시, 39시의 마지막 회차는 599
+  expect(nextAction(now, W(S({ 599: 'raced', 600: 'settled', 601: 'ready' }), { paidHour: 38 })).action).toEqual({ kind: 'settle', round: 599 });
+  expect(nextAction(now - 9000 + 1000, W(S({ 599: 'raced', 600: 'raced', 601: 'ready' }), { paidHour: 38 })).action?.kind).not.toBe('payhour');
+  expect(nextAction(now, W(S({ 600: 'settled', 601: 'ready' }), { paidHour: 38 })).action).toEqual({ kind: 'payhour', hour: 39 });
+  expect(nextAction(now, W(S({ 600: 'settled', 601: 'ready' }), { paidHour: 35 })).action).toEqual({ kind: 'payhour', hour: 36 });
+  expect(nextAction(now, W(S({ 600: 'settled', 601: 'ready' }), { paidHour: 39 })).action).toBeNull();
+});
+test('자정에는 하루 마감이 1시간 정산보다 먼저 (정산 돈이 초기화 뒤에 들어가게)', () => {
+  const now = roundStart(360) + 9000; // 시즌 1 시작, 23시의 마지막 회차는 359
+  const w = W(S({ 360: 'settled', 361: 'ready' }), { grantedHour: 24, closedSeason: -1, paidHour: 22 });
+  expect(nextAction(now, w).action).toEqual({ kind: 'close', season: 0 });
+  expect(nextAction(now, { ...w, closedSeason: 0 }).action).toEqual({ kind: 'payhour', hour: 23 });
 });

@@ -1,36 +1,52 @@
-// 후원 탭: 팀별 후원금 합, 지금 효과, 지금 순위와 예상 순위, 시즌 끝 배수, 후원자 위 3명, 내 후원. 팀을 누르면 후원 창.
-// 배수·돌려받는 돈은 미리 보기일 뿐이고 서버가 정한다.
-import { EXPECT_RANK, TEAMS } from '../../sim/grid';
-import { MIN_SPONSOR, sponsorReturn, sponsorWeight } from '../../shared/spend';
+// 후원 탭: 다음 1시간 동안 가장 많이 이긴 팀 맞히기. 팀마다 배수, 모인 돈, 응원 효과, 후원자 위 3명. 팀을 누르면 후원 창.
+// 배수·받을 돈은 미리 보기일 뿐이고 서버가 정한다.
+import { TEAMS } from '../../sim/grid';
+import { MIN_SPONSOR } from '../../shared/spend';
 import type { Me, SponsorInfo } from '../../shared/protocol';
 import type { Answer } from '../net';
 import { lookName } from './look';
 
 const won = (n: number) => n.toLocaleString('ko-KR');
-const pct = (b: number) => `+${(b * 100).toFixed(2)}%`;
+const pct = (b: number) => `+${(b * 100).toFixed(3)}%`;
+const hh = (hour: number) => String(((hour % 24) + 24) % 24).padStart(2, '0'); // 시간 번호 0 = 11-30 00시 KST
+const clock = (ms: number) => new Date(ms).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Seoul' });
 
 export const SPONSOR_MSG: Record<string, string> = {
   small: `${MIN_SPONSOR} 이상 넣어 주세요`, money: '돈이 모자라요', login: '로그인이 필요해요', auth: '다시 로그인해 주세요',
-  network: '연결이 안 돼요', bad: '후원할 수 없어요', closed: '시즌 마감 중이에요, 잠시 뒤에 해 주세요',
+  network: '연결이 안 돼요', bad: '후원할 수 없어요', closed: '이번 시간 후원은 마감됐어요', banned: '이용이 정지된 계정이에요',
 };
 
-/** 지금 내면 시즌 끝에 돌려받을 돈 (지금 순위 기준, 서버와 같은 계산) */
-export const sheetPreview = (amount: number, now: number, mult: number) => sponsorReturn(sponsorWeight(amount, now), mult);
+/** 맞히면 받을 돈 (서버 payHour 와 같은 계산) */
+export const sponsorWin = (amount: number, odds: number) => Math.floor((amount * Math.round(odds * 100)) / 100);
+
+function mineText(m: SponsorInfo['mine'][number]): string {
+  const res = m.payout === null ? '진행 중' : m.payout > 0 ? `${won(m.payout)} 받음` : '못 맞힘';
+  return `<p class="dim">${hh(m.hour)}시 ${TEAMS[m.team].name} ${won(m.amount)} ×${m.odds.toFixed(2)} · ${res}</p>`;
+}
 
 export function sponsorHtml(info: SponsorInfo, canPick: boolean): string {
-  const mine = new Map(info.mine.map((m) => [m.team, m.amount]));
-  const rows = [...info.teams].sort((a, b) => a.rank - b.rank).map((t) => {
+  const head = info.open
+    ? `<p>${hh(info.hour)}:00 ~ ${hh(info.hour + 1)}:00 에 가장 많이 이긴 팀을 맞히면 낸 돈 × 배수를 받아요. <b>${clock(info.deadline!)} 마감</b></p>` +
+      '<p class="dim">모인 돈이 많을수록 그 시간 동안 팀이 아주 조금 빨라져요.</p>'
+    : `<p>지금 ${hh(info.hour)}시 경기가 진행 중이에요. 다음 후원은 ${hh(info.hour + 1)}:00 부터예요.</p>`;
+  const last = info.last
+    ? `<p class="dim">지난 시간(${hh(info.last.hour)}시) 1위: ${info.last.winners.map((t) => `${TEAMS[t].name} ${info.last!.wins[t]}승`).join(', ')}</p>`
+    : '';
+  const mineHour = new Map<number, number>();
+  for (const m of info.mine) if (m.hour === info.hour) mineHour.set(m.team, (mineHour.get(m.team) ?? 0) + m.amount);
+  const rows = [...info.teams].sort((a, b) => a.odds - b.odds || a.team - b.team).map((t) => {
     const team = TEAMS[t.team];
     const top = t.top.map((p, i) => `${i + 1} ${lookName(p.name, p.look)} ${won(p.amount)}`).join(' · ');
-    const my = mine.get(t.team);
+    const my = mineHour.get(t.team);
     return `<div class="sp${canPick ? ' pick' : ''}${my ? ' mine' : ''}" data-team="${t.team}">` +
-      `<div class="row"><span class="pos">${t.rank}</span><span class="bar" style="background:${team.color}"></span>` +
-      `<span class="name">${team.name} <span class="team">예상 ${EXPECT_RANK[t.team]}위${my ? ` · 내 ${won(my)}` : ''}</span></span>` +
-      `<span class="odd">×${t.mult.toFixed(1)}</span><span class="gap">💰${won(t.total)}</span><span class="odd">${pct(t.boost)}</span></div>` +
+      `<div class="row"><span class="bar" style="background:${team.color}"></span>` +
+      `<span class="name">${team.name}${my ? ` <span class="team">내 ${won(my)}</span>` : ''}</span>` +
+      `<span class="odd">×${t.odds.toFixed(2)}</span><span class="gap">${won(t.total)}</span><span class="odd">${pct(t.boost)}</span></div>` +
       (top ? `<p class="dim sp-top">${top}</p>` : '') + '</div>';
   }).join('');
-  return `<p class="dim">후원금 합이 클수록 그 팀이 조금 빨라져요(최대 1%, 다음 경기부터). 시즌 끝에 팀 순위와 예상보다 오른 만큼 돌려받아요(0.5 ~ 2배). 일찍 낼수록 많이 돌려받아요.</p>` +
-    `<div class="row head"><span class="pos">순위</span><span class="bar"></span><span class="name">팀</span><span class="odd">배수</span><span class="gap">후원금</span><span class="odd">효과</span></div>${rows}`;
+  const mine = info.mine.length ? '<h3>오늘 내 후원</h3>' + [...info.mine].reverse().map(mineText).join('') : '';
+  return head + last +
+    `<div class="row head"><span class="bar"></span><span class="name">팀</span><span class="odd">배수</span><span class="gap">모인 돈</span><span class="odd">효과</span></div>${rows}` + mine;
 }
 
 export interface SponsorCtx {
@@ -43,7 +59,7 @@ export interface SponsorCtx {
 export function renderSponsor(el: HTMLElement, info: SponsorInfo | null, ctx: SponsorCtx): void {
   const head = ctx.me ? '' : `<p class="dim">${ctx.canLogin ? '로그인하면 후원할 수 있어요' : '구경 중'}</p>` +
     (ctx.canLogin ? '<button class="ink-btn small" data-act="login">로그인</button>' : '');
-  el.innerHTML = head + (info ? `<h3>시즌 ${info.season + 1} 팀 후원 · 팀을 눌러 후원</h3>` + sponsorHtml(info, !!ctx.me) : '<p class="dim">불러오는 중…</p>');
+  el.innerHTML = head + (info ? sponsorHtml(info, !!ctx.me && info.open) : '<p class="dim">불러오는 중…</p>');
   el.onclick = (e) => {
     const t = e.target as HTMLElement;
     if (t.closest('[data-act="login"]')) return ctx.onLogin();
@@ -61,8 +77,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
 
 export interface SponsorSheet {
   row: SponsorInfo['teams'][number];
+  hour: number;
   money: number;
-  now: number;
   send(amount: number): Promise<Answer>;
   onDone(text: string): void;
 }
@@ -76,22 +92,19 @@ export function openSponsorSheet(p: SponsorSheet): void {
   const msg = el('p', { className: 'sheet-msg' });
   const ok = el('button', { type: 'button', className: 'ink-btn', textContent: '후원' });
   const cancel = el('button', { type: 'button', className: 'plain-btn', textContent: '취소' });
-  const top = p.row.top.map((x, i) => `${i + 1} ${x.name} ${won(x.amount)}`).join(' · ');
   const head = el('h2', {}, el('span', { className: 'swatch', style: `background:${team.color}` }), ` ${team.name} 후원 `,
-    el('span', { className: 'dim' }, `· 지금 ${p.row.rank}위 (예상 ${EXPECT_RANK[p.row.team]}위) ×${p.row.mult.toFixed(1)}`));
+    el('span', { className: 'dim' }, `· ${hh(p.hour)}시 · ×${p.row.odds.toFixed(2)}`));
   const dlg = el('dialog', { className: 'sheet' }, el('div', { className: 'sheet-body' }, head,
-    el('p', { className: 'dim', textContent: `팀 합 💰${won(p.row.total)} · 효과 ${pct(p.row.boost)}${top ? ' · ' + top : ''}` }),
+    el('p', { className: 'dim', textContent: `${hh(p.hour)}:00 ~ ${hh(p.hour + 1)}:00 에 ${team.name}이 가장 많이 이기면 받아요. 지금 모인 돈 ${won(p.row.total)}` }),
     chips, input, preview, msg, el('div', { className: 'sheet-actions' }, cancel, ok)));
   const render = () => {
-    chips.replaceChildren(...[100, 500, 1000, p.money].map((v, i) => {
+    chips.replaceChildren(...[50, 100, 300, p.money].map((v, i) => {
       const b = el('button', { type: 'button', className: 'chip' + (v === amount ? ' on' : ''), textContent: i === 3 ? `전부 ${won(v)}` : won(v), disabled: v < MIN_SPONSOR || v > p.money });
       b.onclick = () => { amount = v; input.value = ''; render(); };
       return b;
     }));
     const okAmount = Number.isInteger(amount) && amount >= MIN_SPONSOR && amount <= p.money;
-    preview.textContent = okAmount
-      ? `지금 내면 몫 ${Math.round((sponsorWeight(1e6, p.now) / 1e6) * 100)}% (남은 시즌만큼) × ${p.row.mult.toFixed(1)} → 시즌 끝에 약 ${won(sheetPreview(amount, p.now, p.row.mult))} 돌려받아요 (지금 순위 기준)`
-      : p.money < MIN_SPONSOR ? '돈이 모자라요' : '얼마 넣을까요?';
+    preview.textContent = okAmount ? `${won(amount)} 내고 맞히면 ${won(sponsorWin(amount, p.row.odds))}` : p.money < MIN_SPONSOR ? '돈이 모자라요' : '얼마 넣을까요?';
     ok.disabled = !okAmount;
   };
   input.oninput = () => { amount = Number(input.value); render(); };
@@ -103,7 +116,7 @@ export function openSponsorSheet(p: SponsorSheet): void {
     const r = await p.send(amount);
     if (r.ok) {
       close();
-      p.onDone(`${team.name} 에 ${won(amount)} 후원했어요`);
+      p.onDone(`${team.name}에 ${won(amount)} 후원했어요`);
     } else {
       msg.textContent = SPONSOR_MSG[r.code ?? 'network'] ?? SPONSOR_MSG.network;
       ok.disabled = false;

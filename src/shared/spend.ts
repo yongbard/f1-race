@@ -1,8 +1,7 @@
-// 돈 쓰는 곳 규칙: 정보 가격, 꾸미기 물건, 팀 후원(효과, 돌려받는 몫, 보상 배수), 칭호 글. 서버가 정하고 화면은 미리 보기에만 쓴다.
-import { roundAt } from '../sim/schedule';
+// 돈 쓰는 곳 규칙: 정보 가격, 꾸미기 물건, 1시간 팀 후원(받는 시간, 배수, 효과), 칭호 글. 서버가 정하고 화면은 미리 보기에만 쓴다.
+import { roundStart } from '../sim/schedule';
 import { BOOST_MAX, TEAMS } from '../sim/grid';
-import { ROUND_LIMIT, betLimit, seasonOf, seasonStartMs } from './economy';
-import type { Standing } from './protocol';
+import { ROUND_LIMIT, betLimit, hourAt } from './economy';
 
 export type IntelWhat = 'weather' | 'tyres' | 'form';
 export const INTEL_WHATS: IntelWhat[] = ['weather', 'tyres', 'form'];
@@ -28,7 +27,20 @@ export function itemPrice(item: string): number | null {
 }
 
 export const MIN_SPONSOR = 10;
-export const BOOST_HALF = 20000; // 팀 후원금 합이 이만큼이면 효과가 상한의 절반
+export const ROUNDS_PER_HOUR = 15;
+export const hourOfRound = (round: number) => Math.floor(round / ROUNDS_PER_HOUR);
+
+/** 지금 후원받는 시간 = 다음 1시간. 이 시간의 마지막 경기(56분) 출발부터는 null (다음 시간 첫 경기 준비에 효과를 넣어야 하므로) */
+export function sponsorTarget(now: number): number | null {
+  const h = hourAt(now);
+  return now >= roundStart((h + 1) * ROUNDS_PER_HOUR - 1) ? null : h + 1;
+}
+
+// 1시간 팀 1위 배수 = (1 / 확률) × (1 - 수수료 0.1), 소수 둘째 자리. 팀 번호 순.
+// 확률: npm run spread -- 6000 (2026-12-04, 9만 경기, SPREAD 0.17, 우승 수 기준)
+// 27.1 19.1 19.2 16.7 3.2 5.9 2.6 1.5 1.7 1.8 1.5 %
+export const SPONSOR_ODDS: readonly number[] = [3.32, 4.71, 4.69, 5.39, 28.13, 15.25, 34.62, 60, 52.94, 50, 60];
+export const BOOST_HALF = 1000; // 그 시간 팀 후원금 합이 이만큼이면 효과가 상한의 절반
 
 /** 팀 후원금 합 → 구간 시간을 줄이는 비율 (0 ~ BOOST_MAX) */
 export function boostOf(total: number): number {
@@ -36,42 +48,11 @@ export function boostOf(total: number): number {
   return Math.round((BOOST_MAX * total) / (total + BOOST_HALF) * 1e5) / 1e5;
 }
 
-/** 돌려받는 몫의 바탕: 후원금 × 그 시즌 남은 시간 비율 (일찍 낼수록 크다) */
-export function sponsorWeight(amount: number, now: number): number {
-  const s = seasonOf(roundAt(now));
-  const end = seasonStartMs(s + 1);
-  return Math.floor((amount * (end - now)) / (end - seasonStartMs(s)));
-}
-
-// 순위별 기본 배수 (10배 정수): 1위 1.5 ~ 11위 0.5
-const BASE_MULT10 = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5];
-export const BASE_MULT = BASE_MULT10.map((x) => x / 10);
-
-/** 시즌 끝 보상 배수 = 기본 배수 + 0.2 × (예상 순위 − 실제 순위), 0.5 ~ 2 */
-export function payoutMult(rank: number, expect: number): number {
-  const m = BASE_MULT10[rank - 1] + 2 * (expect - rank);
-  return Math.min(20, Math.max(5, m)) / 10;
-}
-
-export function sponsorReturn(weight: number, mult: number): number {
-  return Math.floor((weight * Math.round(mult * 10)) / 10); // 정수끼리 곱해 소수점 오차를 피한다
-}
-
-/** 팀 번호별 순위(1부터). 입력은 점수·우승 수·번호 순으로 정렬된 standings, 줄이 없는 팀은 그 뒤에 번호 순 */
-export function teamRanks(teams: Standing[]): number[] {
-  const order = [...teams.map((t) => t.id), ...TEAMS.map((_, i) => i).filter((i) => !teams.some((t) => t.id === i))];
-  const rank = new Array(TEAMS.length).fill(0);
-  order.forEach((t, i) => (rank[t] = i + 1));
-  return rank;
-}
-
-const TITLES: Record<string, string> = { rank1: '시즌 챔피언', rank2: '시즌 2위', rank3: '시즌 3위', champ: '후원 팀 시즌 우승' };
+const TITLES: Record<string, string> = { rank1: '시즌 챔피언', rank2: '시즌 2위', rank3: '시즌 3위', patron: '오늘의 큰손' };
 
 /** 업적 키의 칭호 글, 모르면 null */
 export function titleText(key: string): string | null {
-  if (key in TITLES) return TITLES[key];
-  const m = /^main:(0|[1-9]\d?)$/.exec(key);
-  return m && Number(m[1]) < TEAMS.length ? `${TEAMS[Number(m[1])].name} 메인 스폰서` : null;
+  return Object.hasOwn(TITLES, key) ? TITLES[key] : null;
 }
 
 /** 1시간 팀 1위: 그 시간 우승을 가장 많이 한 팀, 같으면 점수, 그래도 같으면 모두. 점수가 모두 0(경기가 없던 시간)이면 없음

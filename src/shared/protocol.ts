@@ -78,9 +78,13 @@ export type IntelData =
   | { what: 'tyres'; plan: { start: Tyre; pitLap: number | null }[] }
   | { what: 'form'; condition: number[] };
 
+/** 1시간 후원 탭. open 이면 hour 는 후원받는 시간(다음 1시간), 아니면 지금 진행 중인 시간 */
 export interface SponsorInfo {
-  season: number;
-  teams: { team: number; total: number; boost: number; rank: number; mult: number; top: { name: string; look: Look; amount: number }[] }[];
-  mine: { team: number; amount: number; weight: number }[];
+  open: boolean;
+  hour: number;
+  deadline: number | null; // 마감 시각(ms), 마감 뒤 null
+  teams: { team: number; total: number; boost: number; odds: number; top: { name: string; look: Look; amount: number }[] }[]; // hour 의 후원, 팀 번호 순
+  mine: { hour: number; team: number; amount: number; odds: number; payout: number | null }[]; // 오늘 낸 것
+  last: { hour: number; winners: number[]; wins: number[] } | null; // 지난 1시간 결과
 }
 export type SpendError = 'login' | 'auth' | 'bad' | 'small' | 'money' | 'closed' | 'opener' | 'owned' | 'banned';

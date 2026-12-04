@@ -10,6 +10,7 @@ import { runRace } from '../sim/race';
 import { newAcc, oddsChunk, finalizeOdds, ODDS_CHUNK, ODDS_RUNS, type OddsAcc } from '../sim/odds';
 import type { Me, Reply } from '../shared/protocol';
 import { seasonOf } from '../shared/economy';
+import { hourOfRound } from '../shared/spend';
 import { parse } from './parse';
 import { checkToken } from './auth';
 import { pickEvict, betGate, oddsForBet, secretForIntel, MAX_SOCKETS, FULL_CODE, type Att } from './sockets';
@@ -49,9 +50,10 @@ export class Paddock extends DurableObject<Env> {
 
   private run(a: Action, now: number): void {
     // 돈이 움직이는 일은 한 트랜잭션으로
-    if (a.kind === 'grant' || a.kind === 'close' || a.kind === 'settle') this.meCache.clear(); // 돈이 바뀐다
+    if (a.kind === 'grant' || a.kind === 'close' || a.kind === 'settle' || a.kind === 'payhour') this.meCache.clear(); // 돈이 바뀐다
     if (a.kind === 'grant') return this.ctx.storage.transactionSync(() => L.grantTo(this.db, a.hour));
     if (a.kind === 'close') return this.ctx.storage.transactionSync(() => L.closeSeason(this.db, a.season));
+    if (a.kind === 'payhour') return this.ctx.storage.transactionSync(() => L.payHour(this.db, a.hour));
     this.cache.delete(a.round);
     if (a.kind === 'settle') {
       const r = this.sql.exec<{ timeline: string }>('SELECT timeline FROM rounds WHERE round = ?', a.round).one();
@@ -59,8 +61,8 @@ export class Paddock extends DurableObject<Env> {
     }
     if (a.kind === 'prep') {
       const pubSeed = randomSeed();
-      // 후원 효과는 이 순간까지 쌓인 후원금으로 정하고 이 회차 동안 바꾸지 않는다 (설계 5.9)
-      const { pub, secret } = makeRound(a.round, pubSeed, randomSeed(), L.teamBoost(this.db, seasonOf(a.round)));
+      // 후원 효과는 이 회차가 속한 시간의 후원금으로 정하고 이 회차 동안 바꾸지 않는다 (4단계 설계 5.6)
+      const { pub, secret } = makeRound(a.round, pubSeed, randomSeed(), L.teamBoost(this.db, hourOfRound(a.round)));
       this.sql.exec('INSERT OR REPLACE INTO rounds(round, status, pub, secret, pub_seed, odds_acc) VALUES (?, ?, ?, ?, ?, ?)',
         a.round, 'prepped', JSON.stringify(pub), JSON.stringify(secret), pubSeed, JSON.stringify(newAcc()));
       this.sql.exec('DELETE FROM rounds WHERE round < ?', roundAt(now) - KEEP_ROUNDS);
@@ -180,7 +182,7 @@ export class Paddock extends DurableObject<Env> {
       this.meCache.delete(uid);
       return reply(res.err ? { ok: false, code: res.err } : { ok: true, data: 'data' in res ? res.data : undefined });
     }
-    if (msg.what === 'sponsor') return reply({ ok: true, data: L.sponsorInfo(this.db, seasonOf(roundAt(now)), a.uid) });
+    if (msg.what === 'sponsor') return reply({ ok: true, data: L.sponsorInfo(this.db, a.uid, now) });
     if (msg.what === 'history') {
       if (!a.uid) return reply({ ok: false, code: 'login' });
       return reply({ ok: true, data: L.history(this.db, a.uid) });

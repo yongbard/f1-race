@@ -150,7 +150,7 @@ function drawSponsor() {
       const me = state?.me;
       if (!row || !me) return;
       openSponsorSheet({
-        row, money: me.money, now: net.serverNow(),
+        row, hour: sponsorInfo!.hour, money: me.money,
         send: (amount) => net.request({ t: 'sponsor', team, amount }).then((r) => (r.ok && (net.refresh(), void loadSponsor()), r)),
         onDone: toast,
       });

@@ -1,17 +1,20 @@
 // 서버가 다음에 할 일 하나를 정한다. 위에서부터 처음 맞는 규칙.
 import { roundAt, roundStart } from '../sim/schedule';
 import { HOURS_PER_SEASON, SETTLE_MS, hourAt, hourStartMs, seasonOf } from '../shared/economy';
+import { ROUNDS_PER_HOUR } from '../shared/spend';
 
 export type Status = 'prepped' | 'ready' | 'raced' | 'settled';
 export type Action =
   | { kind: 'prep' | 'odds' | 'race' | 'settle'; round: number }
   | { kind: 'grant'; hour: number }
-  | { kind: 'close'; season: number };
+  | { kind: 'close'; season: number }
+  | { kind: 'payhour'; hour: number };
 
 export interface World {
   status: Map<number, Status>; // 지금 회차부터 + 정산 안 된 회차
   grantedHour: number; // 여기까지 매시간 돈을 줬다
   closedSeason: number; // 여기까지 시즌을 마감했다
+  paidHour: number; // 여기까지 1시간 후원을 정산했다
 }
 
 const unraced = (s: Status | undefined) => s === 'prepped' || s === 'ready';
@@ -35,6 +38,9 @@ export function nextAction(now: number, w: World): { action: Action | null; wake
   if (w.grantedHour < target) return go({ kind: 'grant', hour: target });
   // 5) 시즌 마감
   if (w.closedSeason < seasonOf(cur) - 1) return go({ kind: 'close', season: w.closedSeason + 1 });
+  // 5b) 1시간 후원 정산: 그 시간 마지막 회차가 지나고 정산까지 끝난 뒤 (마감 뒤라서 자정 정산 돈은 초기화 뒤에 들어간다)
+  const ph = w.paidHour + 1, last = (ph + 1) * ROUNDS_PER_HOUR - 1;
+  if (last < cur && !w.status.has(last)) return go({ kind: 'payhour', hour: ph });
   // 6) 다음 회차 준비, 배당
   const sn = w.status.get(cur + 1);
   if (!sn) return go({ kind: 'prep', round: cur + 1 });

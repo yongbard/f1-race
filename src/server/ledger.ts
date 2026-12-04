@@ -1,15 +1,15 @@
 // 장부: 돈이 움직이는 SQL 은 모두 여기. 모두 동기 함수라 패독은 transactionSync 안에서 부른다.
 import { roundAt, roundStart } from '../sim/schedule';
-import { DRIVERS, EXPECT_RANK, TEAMS } from '../sim/grid';
+import { DRIVERS, TEAMS } from '../sim/grid';
 import type { Odds } from '../sim/odds';
 import type { Timeline } from '../sim/race';
 import type { RoundSecret } from '../sim/round';
 import {
-  START_MONEY, HOURLY, betOdds, checkBet, grantCount, isOpener, payout, roundPoints, seasonOf,
+  START_MONEY, HOURLY, betOdds, checkBet, grantCount, hourAt, isOpener, payout, roundPoints, seasonOf, seasonStartMs,
   type BetError, type BetInput, type BetKind,
 } from '../shared/economy';
 import {
-  INTEL_WHATS, MIN_SPONSOR, boostOf, intelPrice, itemPrice, payoutMult, sponsorReturn, sponsorWeight, teamRanks, titleText,
+  INTEL_WHATS, MIN_SPONSOR, ROUNDS_PER_HOUR, SPONSOR_ODDS, boostOf, hourOfRound, hourWinners, intelPrice, itemPrice, sponsorTarget, titleText,
   type IntelWhat,
 } from '../shared/spend';
 import type { BetView, FameRow, IntelData, Look, Me, SeasonInfo, SpendError, SponsorInfo, Standing } from '../shared/protocol';
@@ -26,8 +26,6 @@ const setMeta = (db: Db, k: string, v: number) => db.exec('INSERT OR REPLACE INT
 type LookRow = { title: string | null; color: number | null; flag: number | null };
 const look = (r: LookRow): Look => ({ title: r.title ?? null, color: r.color ?? null, flag: r.flag ?? null });
 const moneyOf = (db: Db, uid: string) => db.exec<{ money: number }>('SELECT money FROM players WHERE uid = ?', uid).toArray()[0]?.money;
-const teamTable = (db: Db, season: number) => db.exec<Standing>(
-  "SELECT id, pts, wins FROM standings WHERE season = ? AND kind = 't' ORDER BY pts DESC, wins DESC, id ASC", season).toArray();
 
 export function readWorld(db: Db, now: number): World {
   const m = meta(db);
@@ -35,7 +33,7 @@ export function readWorld(db: Db, now: number): World {
     ...db.exec<{ round: number; status: Status }>(Q_RECENT, roundAt(now)).toArray(),
     ...db.exec<{ round: number; status: Status }>(Q_PENDING, m.get('settled_below') ?? 0).toArray(),
   ].sort((a, b) => a.round - b.round);
-  return { status: new Map(rows.map((r) => [r.round, r.status])), grantedHour: m.get('granted_hour')!, closedSeason: m.get('closed_season')! };
+  return { status: new Map(rows.map((r) => [r.round, r.status])), grantedHour: m.get('granted_hour')!, closedSeason: m.get('closed_season')!, paidHour: m.get('paid_hour')! };
 }
 
 export function ensurePlayer(db: Db, uid: string, name: string, now: number): void {
@@ -96,9 +94,12 @@ export function settleRound(db: Db, round: number, tl: Timeline): void {
     const w = car === pts.winner ? 1 : 0;
     if (p || w) db.exec(up, season, 'd', car, p, w);
   });
+  const upHour = `INSERT INTO hour_pts(hour, team, pts, wins) VALUES (?, ?, ?, ?)
+    ON CONFLICT(hour, team) DO UPDATE SET pts = pts + excluded.pts, wins = wins + excluded.wins`;
   pts.team.forEach((p, t) => {
     const w = t === winTeam ? 1 : 0;
     if (p || w) db.exec(up, season, 't', t, p, w);
+    if (p || w) db.exec(upHour, hourOfRound(round), t, p, w);
   });
   db.exec("UPDATE rounds SET status = 'settled' WHERE round = ?", round);
 }
@@ -113,22 +114,12 @@ export function grantTo(db: Db, hour: number): void {
 export function closeSeason(db: Db, season: number): void {
   if (meta(db).get('closed_season')! >= season) return;
   const ach = 'INSERT OR IGNORE INTO achievements(uid, key, season) VALUES (?, ?, ?)';
-  // 1) 후원 보상금: 돈 순위보다 먼저 (설계 5.3)
-  const table = teamTable(db, season);
-  const rank = teamRanks(table);
-  const sp = db.exec<{ uid: string; team: number; amount: number; weight: number }>(
-    'SELECT uid, team, amount, weight FROM sponsors WHERE season = ? ORDER BY team, weight DESC, at ASC', season).toArray();
-  const gain: Record<string, number> = {};
-  for (const s of sp) gain[s.uid] = (gain[s.uid] ?? 0) + sponsorReturn(s.weight, payoutMult(rank[s.team], EXPECT_RANK[s.team]));
-  db.exec('UPDATE players SET money = money + j.value FROM json_each(?) AS j WHERE players.uid = j.key', JSON.stringify(gain));
-  // 2) 후원 업적은 몫(weight) 기준: 끝나기 직전에 몰아넣은 돈은 마감 뒤 1,000 으로 돌아가 공짜이므로 업적을 주지 않는다
-  //    팀마다 몫 1위(같으면 먼저 낸 사람), 우승 팀에 몫 MIN_SPONSOR 이상 후원한 사람 모두 (경기가 없었으면 우승 팀도 없다)
-  sp.forEach((s, i) => {
-    if (s.weight < MIN_SPONSOR) return;
-    if (i === 0 || sp[i - 1].team !== s.team) db.exec(ach, s.uid, `main:${s.team}`, season);
-    if (table.length && rank[s.team] === 1) db.exec(ach, s.uid, 'champ', season);
-  });
-  // 3) 돈 1 ~ 3위
+  // 1) 오늘의 큰손: 그날 낸 후원 합 1위 (같으면 먼저 낸 사람)
+  const top = db.exec<{ uid: string; total: number }>(
+    'SELECT uid, sum(amount) AS total, min(at) AS first FROM sponsors WHERE at >= ? AND at < ? GROUP BY uid ORDER BY total DESC, first ASC LIMIT 1',
+    seasonStartMs(season), seasonStartMs(season + 1)).toArray()[0];
+  if (top && top.total >= MIN_SPONSOR) db.exec(ach, top.uid, 'patron', season);
+  // 2) 돈 1 ~ 3위
   const ins = 'INSERT OR IGNORE INTO fame(season, kind, rank, who, value) VALUES (?, ?, ?, ?, ?)';
   db.exec<{ uid: string; money: number }>('SELECT uid, money FROM players ORDER BY money DESC, created ASC LIMIT 3')
     .toArray().forEach((p, i) => {
@@ -158,26 +149,52 @@ export function meView(db: Db, uid: string, fromRound: number): Me | null {
 }
 
 export function sponsor(db: Db, uid: string, team: number, amount: number, now: number): SpendError | null {
-  const money = moneyOf(db, uid);
-  if (money === undefined) return 'login';
+  const p = db.exec<{ money: number; banned: number }>('SELECT money, banned FROM players WHERE uid = ?', uid).toArray()[0];
+  if (!p) return 'login';
+  if (p.banned) return 'banned';
   if (!Number.isInteger(team) || team < 0 || team >= TEAMS.length || !Number.isInteger(amount)) return 'bad';
   if (amount < MIN_SPONSOR) return 'small';
-  if (amount > money) return 'money';
-  // 새 시즌 첫 몇 초(개막전 출발 ~ 지난 시즌 마감 알람)에는 지난 시즌 돈이 남아 있다: 새 시즌 몫을 그 돈으로 사지 않게
-  if (meta(db).get('closed_season')! < seasonOf(roundAt(now)) - 1) return 'closed';
-  db.exec(`INSERT INTO sponsors(season, uid, team, amount, weight, at) VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT(season, uid, team) DO UPDATE SET amount = amount + excluded.amount, weight = weight + excluded.weight`,
-  seasonOf(roundAt(now)), uid, team, amount, sponsorWeight(amount, now), now);
+  if (amount > p.money) return 'money';
+  const hour = sponsorTarget(now);
+  if (hour === null) return 'closed';
+  db.exec('INSERT INTO sponsors(hour, uid, team, amount, odds, at) VALUES (?, ?, ?, ?, ?, ?)', hour, uid, team, amount, SPONSOR_ODDS[team], now);
   db.exec('UPDATE players SET money = money - ? WHERE uid = ?', amount, uid);
   return null;
 }
 
-/** 그 시즌 팀별 후원 효과 (회차 준비 때 부른다) */
-export function teamBoost(db: Db, season: number): number[] {
+/** 그 시간 팀별 후원 효과 (회차 준비 때 부른다) */
+export function teamBoost(db: Db, hour: number): number[] {
   const out = new Array(TEAMS.length).fill(0);
   for (const r of db.exec<{ team: number; total: number }>(
-    'SELECT team, sum(amount) AS total FROM sponsors WHERE season = ? GROUP BY team', season).toArray()) out[r.team] = boostOf(r.total);
+    'SELECT team, sum(amount) AS total FROM sponsors WHERE hour = ? GROUP BY team', hour).toArray()) out[r.team] = boostOf(r.total);
   return out;
+}
+
+const hourTable = (db: Db, hour: number) => {
+  const pts = new Array(TEAMS.length).fill(0), wins = new Array(TEAMS.length).fill(0);
+  for (const r of db.exec<{ team: number; pts: number; wins: number }>('SELECT team, pts, wins FROM hour_pts WHERE hour = ?', hour).toArray()) {
+    pts[r.team] = r.pts;
+    wins[r.team] = r.wins;
+  }
+  return { pts, wins };
+};
+
+/** 1시간 후원 정산: 그 시간 1위 팀 후원자에게 낸 돈 × 배수. 경기가 없던 시간(서버가 멈춤)은 원금을 돌려준다 */
+export function payHour(db: Db, hour: number): void {
+  if (meta(db).get('paid_hour')! >= hour) return;
+  const { pts, wins } = hourTable(db, hour);
+  const top = hourWinners(pts, wins);
+  const paid: Record<number, number> = {};
+  const gain: Record<string, number> = {};
+  for (const r of db.exec<{ id: number; uid: string; team: number; amount: number; odds: number }>(
+    'SELECT id, uid, team, amount, odds FROM sponsors WHERE hour = ?', hour).toArray()) {
+    const p = !top.length ? r.amount : top.includes(r.team) ? Math.floor((r.amount * Math.round(r.odds * 100)) / 100) : 0;
+    paid[r.id] = p;
+    gain[r.uid] = (gain[r.uid] ?? 0) + p;
+  }
+  db.exec('UPDATE sponsors SET payout = j.value FROM json_each(?) AS j WHERE sponsors.id = CAST(j.key AS INTEGER)', JSON.stringify(paid));
+  db.exec('UPDATE players SET money = money + j.value FROM json_each(?) AS j WHERE players.uid = j.key', JSON.stringify(gain));
+  setMeta(db, 'paid_hour', hour);
 }
 
 function intelData(what: IntelWhat, s: RoundSecret): IntelData {
@@ -228,21 +245,28 @@ export function wear(db: Db, uid: string, l: Look): SpendError | null {
   return null;
 }
 
-export function sponsorInfo(db: Db, season: number, uid: string | null): SponsorInfo {
-  const rank = teamRanks(teamTable(db, season));
-  const rows = db.exec<{ uid: string; team: number; amount: number; weight: number; name: string } & LookRow>(
-    `SELECT s.uid AS uid, s.team AS team, s.amount AS amount, s.weight AS weight, p.name AS name, p.title AS title, p.color AS color, p.flag AS flag
-     FROM sponsors s JOIN players p ON p.uid = s.uid WHERE s.season = ? ORDER BY s.team, s.amount DESC, s.at ASC`, season).toArray();
+export function sponsorInfo(db: Db, uid: string | null, now: number): SponsorInfo {
+  const target = sponsorTarget(now);
+  const cur = hourAt(now);
+  const hour = target ?? cur;
+  const rows = db.exec<{ uid: string; team: number; amount: number; name: string } & LookRow>(
+    `SELECT s.uid AS uid, s.team AS team, sum(s.amount) AS amount, min(s.at) AS first, p.name AS name, p.title AS title, p.color AS color, p.flag AS flag
+     FROM sponsors s JOIN players p ON p.uid = s.uid WHERE s.hour = ? GROUP BY s.uid, s.team ORDER BY s.team, amount DESC, first ASC`, hour).toArray();
   const teams = TEAMS.map((_, team) => {
     const of = rows.filter((r) => r.team === team);
     const total = of.reduce((a, r) => a + r.amount, 0);
-    return {
-      team, total, boost: boostOf(total), rank: rank[team], mult: payoutMult(rank[team], EXPECT_RANK[team]),
-      top: of.slice(0, 3).map((r) => ({ name: r.name, look: look(r), amount: r.amount })),
-    };
+    return { team, total, boost: boostOf(total), odds: SPONSOR_ODDS[team], top: of.slice(0, 3).map((r) => ({ name: r.name, look: look(r), amount: r.amount })) };
   });
-  const mine = rows.filter((r) => r.uid === uid).map((r) => ({ team: r.team, amount: r.amount, weight: r.weight }));
-  return { season, teams, mine };
+  const mine = uid
+    ? db.exec<{ hour: number; team: number; amount: number; odds: number; payout: number | null }>(
+      'SELECT hour, team, amount, odds, payout FROM sponsors WHERE uid = ? AND at >= ? ORDER BY id', uid, seasonStartMs(seasonOf(roundAt(now)))).toArray()
+    : [];
+  const prev = hourTable(db, cur - 1);
+  const winners = hourWinners(prev.pts, prev.wins);
+  return {
+    open: target !== null, hour, deadline: target === null ? null : roundStart((cur + 1) * ROUNDS_PER_HOUR - 1), teams, mine,
+    last: winners.length ? { hour: cur - 1, winners, wins: prev.wins } : null,
+  };
 }
 
 export function seasonInfo(db: Db, season: number): SeasonInfo {
