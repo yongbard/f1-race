@@ -7,6 +7,7 @@ export type IntelWhat = 'weather' | 'tyres' | 'form';
 export const INTEL_WHATS: IntelWhat[] = ['weather', 'tyres', 'form'];
 // 측정: npm run intelvalue -- 400 (2026-12-04, 3바퀴·추월 많이·컨디션 폭 0.04, 한도 300 을 걸 때 회차당 평균 이익):
 // weather -30(표준오차 28), tyres +71(44), form +111(43). 가격 = 평균 이익 × 1.5 를 10 단위로 올림, 최소 20 (정보만 사서는 이득이 안 나게, 4단계 설계 5.5)
+// 5단계 (npm run intelvalue -- 600, 격차 0.12·출발 칸 0.001·타이어 계획 고르게·컨디션 0.015): weather -1(40), tyres +94(48), form +10(42). 가격은 그대로 (평균 이익보다 비싸다)
 export const INTEL_PRICE: Record<IntelWhat, number> = { weather: 20, tyres: 110, form: 170 };
 
 /** 그 회차의 정보 가격: 베팅 한도에 비례 (최종전은 한도가 10배라 정보 값도 10배) */
@@ -39,9 +40,9 @@ export function sponsorTarget(now: number): number | null {
 }
 
 // 1시간 팀 1위 배수 = (1 / 확률) × (1 - 수수료 0.1), 소수 둘째 자리. 팀 번호 순.
-// 확률: npm run spread -- 6000 (2026-12-04, 9만 경기, SPREAD 0.09, 추월 0.75, 컨디션 0.04, 우승 수 기준)
-// 32.4 19.3 23.6 14.6 2.3 3.8 1.3 0.5 1.4 0.6 0.6 % (100 이 상한)
-export const SPONSOR_ODDS: readonly number[] = [2.78, 4.66, 3.81, 6.16, 39.13, 23.68, 69.23, 100, 64.29, 100, 100];
+// 확률: npm run spread -- 4000 (2026-12-04 5단계, 6만 경기, 스타일, SPREAD 0.12, 출발 칸 0.001, 타이어 0.33/0.12, 컨디션 0.015, 우승 수 기준)
+// 31.5 24.4 36.4 7.2 0.1 0.5 0.0 0.0 0.1 0.0 0.1 %. 30배가 넘는 팀은 0 = 가능성 낮음, 후원을 받지 않는다 (사용자 결정: 최대 30배)
+export const SPONSOR_ODDS: readonly number[] = [2.86, 3.69, 2.47, 12.5, 0, 0, 0, 0, 0, 0, 0];
 export const BOOST_HALF = 1000; // 그 시간 팀 후원금 합이 이만큼이면 효과가 상한의 절반
 
 /** 팀 후원금 합 → 구간 시간을 줄이는 비율 (0 ~ BOOST_MAX) */

@@ -120,3 +120,9 @@ describe('시즌 시작 시각 옮기기', () => {
     expect(E.seasonShift()).toBe(345);
   });
 });
+
+test('가능성 낮음(배당 0) 선수에는 걸 수 없다', () => {
+  const o = { win: odds.win.map((x, i) => (i === 3 ? 0 : x)), top3: odds.top3 };
+  expect(E.checkBet(bet({ car: 3, kind: 'win' }), ctx({ odds: o }))).toBe('longshot');
+  expect(E.checkBet(bet({ car: 3, kind: 'top3' }), ctx({ odds: o }))).toBeNull();
+});

@@ -16,9 +16,12 @@ test('후원받는 시간: 다음 1시간, 그 시간 마지막 경기(56분) �
 
 test('후원 배수표: 11팀, 범위 안, 강팀일수록 낮다', () => {
   expect(S.SPONSOR_ODDS).toHaveLength(11);
-  for (const o of S.SPONSOR_ODDS) { expect(o).toBeGreaterThanOrEqual(1.01); expect(o).toBeLessThanOrEqual(100); }
-  expect(S.SPONSOR_ODDS[0]).toBe(Math.min(...S.SPONSOR_ODDS)); // 맥라렌
-  expect(S.SPONSOR_ODDS[0]).toBeLessThan(S.SPONSOR_ODDS[10]);
+  // 최대 30배 (사용자 결정 5단계), 넘는 팀은 0 (가능성 낮음, 후원 안 받음)
+  for (const o of S.SPONSOR_ODDS) if (o !== 0) { expect(o).toBeGreaterThanOrEqual(1.01); expect(o).toBeLessThanOrEqual(30); }
+  expect(S.SPONSOR_ODDS.filter((o) => o > 0).length).toBeGreaterThanOrEqual(3);
+  const on = S.SPONSOR_ODDS.filter((o) => o > 0);
+  expect([0, 1, 2]).toContain(S.SPONSOR_ODDS.indexOf(Math.min(...on))); // 맥라렌·페라리·레드불 중 하나가 가장 낮다
+  expect(S.SPONSOR_ODDS[10]).toBe(0); // 캐딜락은 가능성 낮음
 });
 
 test('후원 효과는 상한을 넘지 않고, 절반값에서 상한의 절반', () => {

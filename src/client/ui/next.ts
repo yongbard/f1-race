@@ -5,6 +5,7 @@ import type { Weather } from '../../sim/round';
 import { drawMinimap } from '../draw/minimap';
 import type { Full } from '../net';
 import type { BetView, Me } from '../../shared/protocol';
+import type { Odds } from '../../sim/odds';
 import { betLimit, isOpener } from '../../shared/economy';
 import { winAmount, limitText } from './betsheet';
 import { betPhrase, roundLabel, won } from './ko';
@@ -42,6 +43,23 @@ export function myBetsHtml(mine: BetView[], startAt: number, now: number): strin
 
 let shownKey = '';
 
+const oddCell = (x: number) => (x > 0 ? `<span class="odd num">×${x.toFixed(2)}</span>` : '<span class="odd low-txt">가능성 낮음</span>');
+// 정렬: 우승 배당 낮은 순, 우승이 가능성 낮음이면 3위 안 배당 순, 둘 다 낮으면 맨 아래
+const oddsKey = (o: Odds, car: number) => (o.win[car] > 0 ? o.win[car] : o.top3[car] > 0 ? 1000 + o.top3[car] : 1e6 + car);
+
+/** 배당 표의 줄들. 배당 0 은 "가능성 낮음"(걸 수 없음), 둘 다 0 이면 고를 수 없다 */
+export function oddsRowsHtml(odds: Odds, open: boolean): string {
+  return DRIVERS.map((_, car) => car)
+    .sort((a, b) => oddsKey(odds, a) - oddsKey(odds, b))
+    .map((car) => {
+      const d = DRIVERS[car], t = TEAMS[d.team];
+      const any = odds.win[car] > 0 || odds.top3[car] > 0;
+      return `<div class="row${!any ? ' low' : open ? ' pick' : ''}" data-car="${car}"><span class="bar" style="background:${t.color}"></span>` +
+        `<span class="name">${d.ko} <span class="team">${t.ko}</span></span>${oddCell(odds.win[car])}${oddCell(odds.top3[car])}</div>`;
+    })
+    .join('');
+}
+
 export function renderNext(el: HTMLElement, next: Full | null, now: number, ctx: NextCtx): void {
   if (!next?.pub) {
     el.innerHTML = '<p class="dim">다음 경기 준비 중…</p>';
@@ -59,17 +77,7 @@ export function renderNext(el: HTMLElement, next: Full | null, now: number, ctx:
   const { pub, odds } = next;
   const open = !!odds && !!ctx.me && !isOpener(next.round) && next.startAt > now; // 화면이 12초 늦어 출발한 회차가 '다음'으로 보일 때가 있다
   const grid = pub.grid.map((car, i) => `<span><span class="num">${i + 1}</span> ${DRIVERS[car].ko}</span>`).join('');
-  const rows = odds
-    ? DRIVERS.map((_, car) => car)
-        .sort((a, b) => odds.win[a] - odds.win[b])
-        .map((car) => {
-          const d = DRIVERS[car], t = TEAMS[d.team];
-          return `<div class="row${open ? ' pick' : ''}" data-car="${car}"><span class="bar" style="background:${t.color}"></span>` +
-            `<span class="name">${d.ko} <span class="team">${t.ko}</span></span>` +
-            `<span class="odd num">×${odds.win[car].toFixed(2)}</span><span class="odd num">×${odds.top3[car].toFixed(2)}</span></div>`;
-        })
-        .join('')
-    : '<p class="dim">배당 계산 중…</p>';
+  const rows = odds ? oddsRowsHtml(odds, open) + '<p class="dim">가능성 낮음: 맞힐 확률이 너무 낮아(배당 30배 넘음) 걸 수 없어요</p>' : '<p class="dim">배당 계산 중…</p>';
   const used = mine.reduce((a, b) => a + b.stake, 0);
   el.innerHTML =
     `<div class="next-head"><canvas id="next-map" width="240" height="210"></canvas><div>` +

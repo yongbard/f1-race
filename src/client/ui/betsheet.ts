@@ -14,6 +14,7 @@ export const BET_MSG: Record<string, string> = {
   count: '한 경기에 20번까지 걸 수 있어요',
   limit: '이 경기 한도를 넘어요',
   money: '돈이 모자라요',
+  longshot: '가능성이 낮아 걸 수 없어요',
   login: '로그인이 필요해요',
   auth: '다시 로그인해 주세요',
   network: '연결이 안 돼요',
@@ -47,7 +48,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
 
 export function openBetSheet(p: SheetParams): void {
   const d = DRIVERS[p.car], t = TEAMS[d.team];
-  let kind: BetKind = 'win';
+  let kind: BetKind = betOdds(p.odds, 'win', p.car, null) ? 'win' : 'top3'; // 우승이 가능성 낮음이면 3위 안부터
   let stake = 0;
   const roomLeft = Math.max(0, betLimit(p.round) - p.usedStake);
   const left = Math.min(roomLeft, p.money);
@@ -68,8 +69,9 @@ export function openBetSheet(p: SheetParams): void {
   const odd = () => betOdds(p.odds, kind, p.car, null);
   const render = () => {
     kinds.replaceChildren(...(['win', 'top3'] as BetKind[]).map((k) => {
-      const b = el('button', { type: 'button', className: 'chip' + (k === kind ? ' on' : '') }, KIND_TEXT[k] + ' ',
-        el('b', { className: 'num', textContent: `×${betOdds(p.odds, k, p.car, null)!.toFixed(2)}` }));
+      const o = betOdds(p.odds, k, p.car, null)!;
+      const b = el('button', { type: 'button', className: 'chip' + (k === kind ? ' on' : ''), disabled: o === 0 }, KIND_TEXT[k] + ' ',
+        el('b', { className: o ? 'num' : 'low-txt', textContent: o ? `×${o.toFixed(2)}` : '가능성 낮음' }));
       b.onclick = () => { kind = k; render(); };
       return b;
     }));

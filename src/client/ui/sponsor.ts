@@ -14,6 +14,7 @@ export const SPONSOR_MSG: Record<string, string> = {
   small: `${MIN_SPONSOR} 이상 넣어 주세요`, money: '돈이 모자라요', login: '로그인이 필요해요', auth: '다시 로그인해 주세요',
   network: '연결이 안 돼요', bad: '후원할 수 없어요', closed: '이번 시간 후원은 마감됐어요', banned: '이용이 정지된 계정이에요',
   limit: `한 시간에 ${SPONSOR_LIMIT}까지 후원할 수 있어요`,
+  longshot: '1위 가능성이 낮아 후원을 받지 않아요',
 };
 
 /** 맞히면 받을 돈 (서버 payHour 와 같은 계산) */
@@ -34,14 +35,16 @@ export function sponsorHtml(info: SponsorInfo, canPick: boolean): string {
     : '';
   const mineHour = new Map<number, number>();
   for (const m of info.mine) if (m.hour === info.hour) mineHour.set(m.team, (mineHour.get(m.team) ?? 0) + m.amount);
-  const rows = [...info.teams].sort((a, b) => a.odds - b.odds || a.team - b.team).map((t) => {
+  const key = (o: number) => (o > 0 ? o : Infinity); // 가능성 낮음은 맨 아래
+  const rows = [...info.teams].sort((a, b) => key(a.odds) - key(b.odds) || a.team - b.team).map((t) => {
     const team = TEAMS[t.team];
     const top = t.top.map((p, i) => `${i + 1} ${lookName(p.name, p.look)} ${won(p.amount)}`).join(' · ');
     const my = mineHour.get(t.team);
-    return `<div class="sp${canPick ? ' pick' : ''}${my ? ' mine' : ''}" data-team="${t.team}">` +
+    const low = t.odds === 0;
+    return `<div class="sp${low ? ' low' : canPick ? ' pick' : ''}${my ? ' mine' : ''}" data-team="${t.team}">` +
       `<div class="row"><span class="bar" style="background:${team.color}"></span>` +
       `<span class="name">${team.ko}${my ? ` <span class="team">내 ${won(my)}</span>` : ''}</span>` +
-      `<span class="odd num">×${t.odds.toFixed(2)}</span><span class="gap num">${won(t.total)}</span></div>` +
+      (low ? '<span class="odd low-txt">가능성 낮음</span>' : `<span class="odd num">×${t.odds.toFixed(2)}</span>`) + `<span class="gap num">${won(t.total)}</span></div>` +
       (top ? `<p class="dim sp-top">${top}</p>` : '') + '</div>';
   }).join('');
   const mine = info.mine.length ? '<h3>오늘 내 후원</h3>' + [...info.mine].reverse().map(mineText).join('') : '';

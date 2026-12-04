@@ -158,6 +158,7 @@ export function sponsor(db: Db, uid: string, team: number, amount: number, now: 
   if (p.banned) return 'banned';
   if (!Number.isInteger(team) || team < 0 || team >= TEAMS.length || !Number.isInteger(amount)) return 'bad';
   if (amount < MIN_SPONSOR) return 'small';
+  if (SPONSOR_ODDS[team] === 0) return 'longshot'; // 가능성 낮음 (1시간 1위 배수가 30배 넘음)
   if (amount > p.money) return 'money';
   const hour = sponsorTarget(now);
   if (hour === null) return 'closed';

@@ -23,10 +23,11 @@ test('배당은 우승과 3위 안만 (맞대결 없음)', () => {
   expect(Object.keys(newAcc()).sort()).toEqual(['runs', 'top3', 'win']);
 });
 
-test('배당은 범위 안, 소수 둘째 자리', () => {
+test('배당은 범위 안(최대 30배, 사용자 결정 5단계), 소수 둘째 자리', () => {
+  expect(ODDS_MAX).toBe(30);
   const o = finalizeOdds(oddsChunk(pub, zero, newAcc(), 400, 5));
   for (const x of [...o.win, ...o.top3]) {
-    expect(x).toBeGreaterThanOrEqual(ODDS_MIN); expect(x).toBeLessThanOrEqual(ODDS_MAX);
+    if (x !== 0) { expect(x).toBeGreaterThanOrEqual(ODDS_MIN); expect(x).toBeLessThanOrEqual(ODDS_MAX); } // 0 = 가능성 낮음
     expect(Math.round(x * 100) / 100).toBe(x);
   }
 });
@@ -41,4 +42,16 @@ test('배당은 실제 결과와 맞는다 (300회차 × 200번)', () => {
   }
   expect(k).toBeGreaterThan(60);
   expect(Math.abs(wins / k - pred / k)).toBeLessThan(0.1);
+});
+
+test('알맞은 배당이 30배를 넘는 선수는 0 (가능성 낮음, 걸 수 없음)', () => {
+  const acc = newAcc();
+  acc.runs = 300;
+  acc.win[0] = 290; acc.win[1] = 10; // 1번: (10.5/301) → 25.8배, 나머지: 0.5/301 → 542배
+  acc.top3 = acc.top3.map((_, i) => (i < 3 ? 300 : 0));
+  const o = finalizeOdds(acc);
+  expect(o.win[0]).toBeGreaterThanOrEqual(ODDS_MIN);
+  expect(o.win[1]).toBeCloseTo(25.8, 1);
+  expect(o.win[2]).toBe(0);
+  expect(o.top3[5]).toBe(0);
 });

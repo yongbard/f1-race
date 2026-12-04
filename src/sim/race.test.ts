@@ -46,10 +46,11 @@ test('같은 입력은 같은 타임라인', () => {
   expect(race(3).tl).toEqual(race(3).tl);
 });
 
-test('추월이 있어 맨 앞 출발이 너무 자주 이기지 않는다 (30 ~ 48%, 추월 적을 때 59%, 사용자 결정)', () => {
+// 4단계: 추월 많이(30 ~ 48%). 5단계: 출발 칸을 0.001 로 좁혀 출발 자리보다 능력이 결과를 정하게 (사용자 사진: 맨 앞 45%, 뒤쪽 수백 배) → 약 18%
+test('맨 앞 출발이 너무 자주 이기지 않는다 (12 ~ 28%)', () => {
   const pole = many.filter(({ pub, tl }) => tl.finish[0] === pub.grid[0]).length / many.length;
-  expect(pole).toBeGreaterThan(0.3);
-  expect(pole).toBeLessThan(0.48);
+  expect(pole).toBeGreaterThan(0.12);
+  expect(pole).toBeLessThan(0.28);
 });
 
 test('타임라인이 유효하다', () => {
@@ -83,9 +84,13 @@ test('이변과 볼거리 (2000판)', () => {
     ret += tl.retires.length;
     passes += countPasses(tl);
   }
-  // 격차 목표 (설계 4단계 2절): 최강팀 20% 이하, 최약팀 2% 이상
-  expect(Math.max(...wins) / 2000).toBeLessThanOrEqual(0.2);
-  expect(Math.min(...wins) / 2000).toBeGreaterThanOrEqual(0.02);
+  // 격차 목표 (5단계 사용자 결정): 능력 상위 8명이 70 ~ 80% 이긴다 (2000판 잡음을 보고 68 ~ 82%)
+  const t = DRIVERS.map((_, c) => paceOf(c, { straight: 0.5, wetness: 0, tyre: 'S', tyreAge: 0, condition: 0, boost: zero }));
+  const strong = new Set(DRIVERS.map((_, i) => i).sort((a, b) => t[a] - t[b]).slice(0, 8));
+  const sw = many.filter(({ tl }) => strong.has(tl.finish[0])).length / 2000;
+  expect(sw).toBeGreaterThanOrEqual(0.68);
+  expect(sw).toBeLessThanOrEqual(0.82);
+  expect(Math.min(...wins)).toBeGreaterThan(0); // 모든 팀이 가끔은 이긴다
   expect(ret / 2000).toBeGreaterThan(0.15);
   expect(ret / 2000).toBeLessThan(0.8);
   expect(passes / 2000).toBeGreaterThanOrEqual(3);

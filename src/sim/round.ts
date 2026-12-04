@@ -51,7 +51,7 @@ export function wetSlow(car: number, wetness: number, style = true): number {
 export function teamStyleFactor(team: number, straight: number): number {
   const s = TEAMS[team].style;
   if (s === 'straight') return STYLE_FX.line * (straight - 0.5) * 2;
-  if (s === 'corner') return STYLE_FX.line * (0.5 - straight) * 2;
+  if (s === 'corner') return STYLE_FX.cornerLine * (0.5 - straight) * 2;
   return 0;
 }
 
@@ -63,8 +63,9 @@ export function paceOf(car: number, c: PaceCtx): number {
   time *= 1 + wetSlow(car, c.wetness);
   const care = careOf(car);
   // 3바퀴에서도 고를 게 있게 빨리 닳는다: 소프트는 2바퀴 타면 하드보다 느리다 (race.test 의 세 계획 비교)
-  if (c.tyre === 'S') time += -0.05 + 0.365 * care * c.tyreAge + c.wetness * 0.9;
-  else if (c.tyre === 'H') time += 0.05 + 0.165 * care * c.tyreAge + c.wetness * 0.9;
+  // 5단계: 출발 칸을 좁힌 뒤 실제 경기에서 계획별 우승 비율이 고르게 (npm run planwin). 소프트 0.365·하드 0.165 는 피트 계획이 2배로 이겼다
+  if (c.tyre === 'S') time += -0.05 + 0.33 * care * c.tyreAge + c.wetness * 0.9;
+  else if (c.tyre === 'H') time += 0.05 + 0.12 * care * c.tyreAge + c.wetness * 0.9;
   else time += 0.02 + 0.003 * care * c.tyreAge + (1 - c.wetness) * 0.5;
   return time + c.condition / SEGS;
 }
@@ -73,7 +74,8 @@ const CHANGE: Record<Weather, [number, number]> = { sun: [0.05, 0.2], cloud: [0.
 
 export function sampleSecret(weather: Weather, rng: Rng): RoundSecret {
   // 0.4 면 컨디션 정보 하나로 500 걸 때 회차당 +1,120. 추월을 늘린 뒤(4단계) 0.2 면 300 걸 때 +770, 0.04 면 +111 (src/tools/intelvalue.ts)
-  const condition = DRIVERS.map(() => rng.normal() * 0.04);
+  // 5단계 (격차 0.12, 출발 칸 0.001): 0.04 면 +322, 0.025 면 +190, 0.015 면 +60 → 0.015
+  const condition = DRIVERS.map(() => rng.normal() * 0.015);
   const [lo, hi] = CHANGE[weather];
   const changeChance = lo + rng.next() * (hi - lo);
   // 마른 날 세 계획: 소프트 끝까지, 하드 끝까지, 소프트 → 1·2바퀴 끝 피트 → 소프트

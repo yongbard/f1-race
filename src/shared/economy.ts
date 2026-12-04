@@ -50,7 +50,7 @@ export function grantCount(fromHour: number, toHour: number): number {
 
 export type BetKind = 'win' | 'top3'; // 맞대결은 4단계에서 없앴다 (other 는 늘 null)
 export interface BetInput { round: number; kind: BetKind; car: number; other: number | null; stake: number }
-export type BetError = 'login' | 'auth' | 'opener' | 'closed' | 'busy' | 'bad' | 'small' | 'count' | 'limit' | 'money' | 'banned';
+export type BetError = 'login' | 'auth' | 'opener' | 'closed' | 'busy' | 'bad' | 'small' | 'count' | 'limit' | 'money' | 'banned' | 'longshot';
 export interface BetCtx { now: number; odds: Odds | null; money: number; roundStake: number; roundCount: number }
 
 const isCar = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < N;
@@ -67,7 +67,9 @@ export function checkBet(b: BetInput, c: BetCtx): BetError | null {
   if (isOpener(b.round)) return 'opener';
   if (b.round !== roundAt(c.now) + 1 || c.now >= roundStart(b.round)) return 'closed';
   if (!c.odds) return 'busy';
-  if (betOdds(c.odds, b.kind, b.car, b.other) === null || !Number.isInteger(b.stake)) return 'bad';
+  const o = betOdds(c.odds, b.kind, b.car, b.other);
+  if (o === null || !Number.isInteger(b.stake)) return 'bad';
+  if (o === 0) return 'longshot'; // 가능성 낮음 (알맞은 배당이 30배 넘음)
   if (b.stake < MIN_STAKE) return 'small';
   if (c.roundCount >= MAX_BETS) return 'count';
   if (c.roundStake + b.stake > betLimit(b.round)) return 'limit';

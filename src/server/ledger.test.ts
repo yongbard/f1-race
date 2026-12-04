@@ -335,17 +335,17 @@ test('1시간 정산: 같으면 둘 다, 경기가 없던 시간은 원금', () 
   L.payHour(db, H);
   expect(money('u1')).toBe(900 + won(100, SPONSOR_ODDS[3]));
   expect(money('u2')).toBe(900 + won(100, SPONSOR_ODDS[0]));
-  L.sponsor(db, 'u1', 5, 50, roundStart((H + 1) * 15) + 1000); // 42시에 낸 43시 후원
+  L.sponsor(db, 'u1', 1, 50, roundStart((H + 1) * 15) + 1000); // 42시에 낸 43시 후원
   L.payHour(db, H + 1);
   L.payHour(db, H + 2); // 43시: 경기 기록 없음
-  expect({ ...raw.prepare('SELECT payout FROM sponsors WHERE team = 5').get() }).toEqual({ payout: 50 });
+  expect({ ...raw.prepare('SELECT payout FROM sponsors WHERE team = 1').get() }).toEqual({ payout: 50 });
 });
 
 test('하루 마감: 그날 후원을 가장 많이 한 사람이 오늘의 큰손, 보상금은 없다', () => {
   L.ensurePlayer(db, 'u2', 'efgh2', NOW);
   L.sponsor(db, 'u1', 3, 100, NOW);
-  L.sponsor(db, 'u2', 5, 60, NOW + 1);
-  L.sponsor(db, 'u2', 6, 60, NOW + 2); // 합 120
+  L.sponsor(db, 'u2', 1, 60, NOW + 1);
+  L.sponsor(db, 'u2', 2, 60, NOW + 2); // 합 120
   L.closeSeason(db, 1);
   const keys = (uid: string) => raw.prepare('SELECT key FROM achievements WHERE uid = ? ORDER BY key').all(uid).map((r) => r.key);
   expect(keys('u2')).toEqual(['patron', 'rank2']); // 돈은 u1 900, u2 880
@@ -397,8 +397,14 @@ test('후원은 한 사람이 한 시간에 300까지 (팀을 나눠도 합으�
   raw.exec("UPDATE players SET money = 5000 WHERE uid = 'u1'");
   expect(L.sponsor(db, 'u1', 3, 200, NOW)).toBeNull();
   expect(L.sponsor(db, 'u1', 0, 100, NOW)).toBeNull();
-  expect(L.sponsor(db, 'u1', 5, 10, NOW)).toBe('limit');
+  expect(L.sponsor(db, 'u1', 1, 10, NOW)).toBe('limit');
   expect(money('u1')).toBe(4700);
-  expect(L.sponsor(db, 'u1', 5, 300, roundStart(605) + 1000)).toBe('limit'); // 40시 20분에 낸 같은 41시 후원
-  expect(L.sponsor(db, 'u1', 5, 300, roundStart(H * 15) + 1000)).toBeNull(); // 41시에 낸 42시 후원은 따로
+  expect(L.sponsor(db, 'u1', 1, 300, roundStart(605) + 1000)).toBe('limit'); // 40시 20분에 낸 같은 41시 후원
+  expect(L.sponsor(db, 'u1', 1, 300, roundStart(H * 15) + 1000)).toBeNull(); // 41시에 낸 42시 후원은 따로
+});
+
+test('가능성 낮은 팀(배수 0)은 후원을 받지 않는다', () => {
+  const low = SPONSOR_ODDS.findIndex((o) => o === 0);
+  expect(L.sponsor(db, 'u1', low, 100, NOW)).toBe('longshot');
+  expect(money('u1')).toBe(1000);
 });

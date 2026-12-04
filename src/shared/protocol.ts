@@ -88,7 +88,7 @@ export interface SponsorInfo {
   mine: { hour: number; team: number; amount: number; odds: number; payout: number | null }[]; // 오늘 낸 것
   last: { hour: number; winners: number[]; wins: number[] } | null; // 지난 1시간 결과
 }
-export type SpendError = 'login' | 'auth' | 'bad' | 'small' | 'money' | 'closed' | 'opener' | 'owned' | 'banned' | 'limit';
+export type SpendError = 'login' | 'auth' | 'bad' | 'small' | 'money' | 'closed' | 'opener' | 'owned' | 'banned' | 'limit' | 'longshot';
 
 // ---- 관리자 ----
 export type AdminOp =

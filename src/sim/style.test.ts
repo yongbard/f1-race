@@ -1,7 +1,7 @@
 // 선수·팀 스타일 (5단계, 설계 5.1)
 import { DRIVERS, TEAMS, STYLE_KO, STYLE_FX, type DriverStyle, type TeamStyle } from './grid';
 import { careOf, wetSlow, teamStyleFactor } from './round';
-import { passChance, pitLossOf, wetSwitch, startPenalty, incidentChance, pitLoss } from './race';
+import { passChance, pitLossOf, wetSwitch, startPenalty, incidentChance, pitLoss, GRID_GAP } from './race';
 
 const byStyle = (s: DriverStyle) => DRIVERS.map((d, i) => [d.ko, i, d.style] as const).filter((x) => x[2] === s);
 const names = (s: DriverStyle) => byStyle(s).map((x) => x[0]);
@@ -59,12 +59,12 @@ test('스타트형은 출발 칸 손해가 적다', () => {
   const s = car('start'), p = car('steady');
   expect(startPenalty(s, 10, 8)).toBeLessThan(startPenalty(p, 10, 8));
   expect(startPenalty(s, 0, 8)).toBe(0);
-  expect(startPenalty(p, 10, 8)).toBeCloseTo(10 * 0.004 * 8, 9);
+  expect(startPenalty(p, 10, 8)).toBeCloseTo(10 * GRID_GAP * 8, 9);
 });
 
-test('안정형은 사고·고장이 절반', () => {
+test('안정형은 사고·고장이 적다', () => {
   const s = car('steady');
-  expect(incidentChance(s, 0, 0.0017)).toBeCloseTo(incidentChance(s, 0, 0.0017, false) * 0.5, 12);
+  expect(incidentChance(s, 0, 0.0017)).toBeCloseTo(incidentChance(s, 0, 0.0017, false) * STYLE_FX.steady, 12);
   expect(incidentChance(car('attack'), 0, 0.0017)).toBe(incidentChance(car('attack'), 0, 0.0017, false));
 });
 
@@ -72,6 +72,13 @@ test('빠른 피트 팀은 덜 잃는다', () => {
   const f = team('pit'), o = team('straight');
   expect(pitLossOf(f, 0.3)).toBeCloseTo(pitLoss(TEAMS[f].crew, 0.3) - STYLE_FX.pit, 9);
   expect(pitLossOf(o, 0.3)).toBeCloseTo(pitLoss(TEAMS[o].crew, 0.3), 9);
+});
+
+test('날씨 대응 팀은 날씨 때문에 바꾸는 피트에서 덜 잃는다', () => {
+  const w = team('weather'), o = team('corner');
+  expect(pitLossOf(w, 0.3, true)).toBeCloseTo(pitLoss(TEAMS[w].crew, 0.3) - STYLE_FX.weatherPit, 9);
+  expect(pitLossOf(w, 0.3, false)).toBeCloseTo(pitLoss(TEAMS[w].crew, 0.3), 9);
+  expect(pitLossOf(o, 0.3, true)).toBeCloseTo(pitLoss(TEAMS[o].crew, 0.3), 9);
 });
 
 test('날씨 대응 팀은 타이어를 더 일찍 바꾼다', () => {

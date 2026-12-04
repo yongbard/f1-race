@@ -6,7 +6,7 @@ import { runRace } from './race';
 
 export const EDGE = 0.1; // 집 몫
 export const ODDS_MIN = 1.01;
-export const ODDS_MAX = 100;
+export const ODDS_MAX = 30; // 사용자 결정 5단계 (100배는 너무 크다). 알맞은 배당이 이보다 크면 0 = 가능성 낮음, 걸 수 없다
 export const ODDS_RUNS = 300;
 export const ODDS_CHUNK = 4; // 한 알람에서 돌리는 횟수. 16 은 로컬 p99 3.6ms 였지만 배포 서버에서 9 ~ 34ms (10ms 한도 넘음, 2026-12-04 tail) → 4 (300판 = 알람 75번 약 38초)
 
@@ -47,7 +47,10 @@ export function probs(acc: OddsAcc): { win: number[]; top3: number[] } {
   return { win: acc.win.map(p), top3: acc.top3.map(p) };
 }
 
-const price = (p: number) => Math.min(ODDS_MAX, Math.max(ODDS_MIN, Math.round((1 / p) * (1 - EDGE) * 100) / 100));
+function price(p: number): number {
+  const fair = Math.round((1 / p) * (1 - EDGE) * 100) / 100;
+  return fair > ODDS_MAX ? 0 : Math.max(ODDS_MIN, fair);
+}
 
 export function finalizeOdds(acc: OddsAcc): Odds {
   const pr = probs(acc);

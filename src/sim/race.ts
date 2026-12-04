@@ -4,7 +4,9 @@ import { DRIVERS, STYLE_FX, TEAMS } from './grid';
 import { paceOf, type RoundPublic, type RoundSecret, type Tyre } from './round';
 
 export const RACE_SECONDS = 120;
-export const GRID_GAP = 0.004; // 출발 칸 하나의 거리 (바퀴 단위)
+// 출발 칸 하나의 거리 (바퀴 단위). 0.004 면 3바퀴에서 맨 앞 출발이 45% 이기고 10번째 뒤는 거의 못 이겨 배당이 수백 배가 된다 (5단계 사용자 사진).
+// 0.001: 맨 앞 출발 18%, 경기마다 30배 안 선수 약 9명 (npm run gridwin)
+export const GRID_GAP = 0.001;
 
 export interface Timeline {
   round: number;
@@ -39,8 +41,11 @@ const FREE_PASS = 1;
 /** 피트에서 잃는 시간 (드물게 1.5초 더 잃는 것은 빼고). r 은 0 ~ 1 난수 */
 export const pitLoss = (crew: number, r: number) => 3.2 - crew * 1.2 + r;
 
-/** 팀의 피트 손실 (빠른 피트 팀은 덜) */
-export const pitLossOf = (team: number, r: number) => pitLoss(TEAMS[team].crew, r) - (TEAMS[team].style === 'pit' ? STYLE_FX.pit : 0);
+/** 팀의 피트 손실 (빠른 피트 팀은 덜, 날씨 대응 팀은 날씨 때문에 바꿀 때 덜). weather = 웨트로 또는 웨트에서 바꾸는 피트 */
+export function pitLossOf(team: number, r: number, weather = false): number {
+  const s = TEAMS[team].style;
+  return pitLoss(TEAMS[team].crew, r) - (s === 'pit' ? STYLE_FX.pit : 0) - (weather && s === 'weather' ? STYLE_FX.weatherPit : 0);
+}
 
 /** 타이어를 바꾸는 젖음 기준: 이보다 젖으면 웨트로, 이보다 마르면 소프트로 (날씨 대응 팀은 일찍) */
 export const wetSwitch = (team: number) => (TEAMS[team].style === 'weather' ? { toWet: 0.4, toDry: 0.4 } : { toWet: 0.5, toDry: 0.3 });
@@ -133,7 +138,7 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
       const pitLap = secret.plan[d.team].pitLap;
       if (!want && !stopped[c] && w < 0.3 && tyre[c] !== 'W' && pitLap !== null && lap >= pitLap) to = 'S';
       if (to && lapsLeft > 0) {
-        extra += pitLossOf(d.team, rng.next()) + (rng.next() < 0.03 ? 1.5 : 0);
+        extra += pitLossOf(d.team, rng.next(), to === 'W' || tyre[c] === 'W') + (rng.next() < 0.03 ? 1.5 : 0);
         if (to !== 'W') stopped[c] = 1;
         tyre[c] = to;
         age[c] = 0;

@@ -176,3 +176,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
 .card .stat-bar { flex: 1; height: 8px; background: var(--raised); }
 .card .stat-bar i { display: block; height: 100%; }
 .card .sheet-actions { margin-top: 14px; }
+
+/* 가능성 낮음 (배당 30배 넘음, 걸 수 없음) */
+.low-txt { font-size: 12px; color: var(--dim); white-space: nowrap; }
+.row.low, .sp.low { opacity: 0.55; }

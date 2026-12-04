@@ -1,4 +1,4 @@
-import { makeRound, boostOfPub } from './round';
+import { makeRound, boostOfPub, paceOf } from './round';
 import { TEAMS, DRIVERS } from './grid';
 
 const zero = Array(11).fill(0);
@@ -34,17 +34,11 @@ test('숨은 값의 범위', () => {
     }
   }
 });
-test('강한 팀이 평균적으로 앞에서 출발', () => {
-  const avg = (team: number) => {
-    let s = 0, k = 0;
-    for (let i = 0; i < 300; i++) {
-      const g = makeRound(i, i + 1, i + 2, zero).pub.grid;
-      g.forEach((car, pos) => { if (DRIVERS[car].team === team) { s += pos; k++; } });
-    }
-    return s / k;
-  };
-  const mcl = TEAMS.findIndex(t => t.name === 'McLaren'), cad = TEAMS.findIndex(t => t.name === 'Cadillac');
-  expect(avg(mcl)).toBeLessThan(avg(cad));
+// 5단계에서 격차를 0.02 로 줄인 뒤로는 예선 잡음(0.35초)이 팀 차이보다 커서 출발 순서는 거의 무작위다. 빠르기 자체만 본다
+test('강한 팀이 더 빠르다 (직선·코너 반반 구간, 스타일 효과 없는 곳)', () => {
+  const mcl = DRIVERS.findIndex(d => d.code === 'NOR'), cad = DRIVERS.findIndex(d => d.code === 'BOT');
+  const pace = (car: number) => paceOf(car, { straight: 0.5, wetness: 0, tyre: 'S', tyreAge: 0, condition: 0, boost: zero });
+  expect(pace(mcl)).toBeLessThan(pace(cad));
 });
 test('그리드 데이터: 11팀 22명, 팀마다 둘', () => {
   expect(TEAMS).toHaveLength(11); expect(DRIVERS).toHaveLength(22);

@@ -50,3 +50,9 @@ test('위 3명 이름은 이스케이프', () => {
   i.teams[3].top = [{ name: '<img>', look: { title: null, color: null, flag: null }, amount: 500 }];
   expect(sponsorHtml(i, false)).not.toContain('<img>');
 });
+
+test('가능성 낮은 팀(배수 0)은 고를 수 없고 맨 아래에 "가능성 낮음"', () => {
+  const html = sponsorHtml(info({ teams: TEAMS.map((_, team) => ({ team, total: 0, boost: 0, odds: team === 7 ? 0 : 10 + team, top: [] })) }), true);
+  expect(html).toMatch(/<div class="sp low" data-team="7">.*가능성 낮음/);
+  expect(html.lastIndexOf('data-team="7"')).toBeGreaterThan(html.lastIndexOf('data-team="10"'));
+});
