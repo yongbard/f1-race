@@ -32,14 +32,14 @@ test('배당은 범위 안, 소수 둘째 자리', () => {
   }
 });
 
-test('배당은 실제 결과와 맞는다 (150회차 × 200번)', () => {
+test('배당은 실제 결과와 맞는다 (300회차 × 200번)', () => {
   let pred = 0, wins = 0, k = 0;
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 300; i++) {
     const { pub, secret } = makeRound(i, i * 11 + 1, i * 17 + 2, zero);
     const p = probs(oddsChunk(pub, zero, newAcc(), 200, i + 1000)).win;
     const winner = runRace(pub, secret, i * 23 + 5, zero).finish[0];
     p.forEach((x, car) => { if (x >= 0.2 && x <= 0.4) { pred += x; k++; if (car === winner) wins++; } });
   }
-  expect(k).toBeGreaterThan(30);
+  expect(k).toBeGreaterThan(60);
   expect(Math.abs(wins / k - pred / k)).toBeLessThan(0.1);
 });

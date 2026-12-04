@@ -16,19 +16,19 @@ const tl = eventful();
 test('조각을 이어 붙이면 한 번에 자른 것과 같다', () => {
   let acc = null as TimelineSlice | null;
   let prev = -1;
-  const cuts = [0, 37.5, 120, 121, tl.sc[0].from + 1, 300, 420];
+  const cuts = [0, 17.5, 40, 41, tl.sc[0].from + 1, 90, 120];
   for (const cut of cuts.sort((a, b) => a - b)) { acc = mergeSlice(acc, sliceTimeline(tl, prev, cut)); prev = cut; }
-  expect(acc).toEqual(sliceTimeline(tl, -1, 420));
+  expect(acc).toEqual(sliceTimeline(tl, -1, 120));
 });
 
 test('upTo 뒤의 내용은 없다', () => {
-  const s = sliceTimeline(tl, -1, 200);
-  for (const c of s.cross) for (const x of c) expect(x).toBeLessThanOrEqual(200);
-  for (const e of [...s.pits, ...s.retires]) expect(e.t).toBeLessThanOrEqual(200);
-  for (const e of s.sc) { expect(e.from).toBeLessThanOrEqual(200); expect(e.to).toBeLessThanOrEqual(200); }
-  for (const w of s.wet) expect(w.t).toBeLessThanOrEqual(200);
+  const s = sliceTimeline(tl, -1, 60);
+  for (const c of s.cross) for (const x of c) expect(x).toBeLessThanOrEqual(60);
+  for (const e of [...s.pits, ...s.retires]) expect(e.t).toBeLessThanOrEqual(60);
+  for (const e of s.sc) { expect(e.from).toBeLessThanOrEqual(60); expect(e.to).toBeLessThanOrEqual(60); }
+  for (const w of s.wet) expect(w.t).toBeLessThanOrEqual(60);
   expect(s.finish).toBeNull();
-  expect(sliceTimeline(tl, -1, 420).finish).toEqual(tl.finish);
+  expect(sliceTimeline(tl, -1, 120).finish).toEqual(tl.finish);
 });
 
 test('세이프티카 끝은 upTo 로 잘린다', () => {
@@ -38,6 +38,6 @@ test('세이프티카 끝은 upTo 로 잘린다', () => {
 });
 
 test('빈틈이 있으면 합치지 않는다', () => {
-  expect(mergeSlice(sliceTimeline(tl, -1, 100), sliceTimeline(tl, 105, 200))).toBeNull();
-  expect(mergeSlice(null, sliceTimeline(tl, 100, 200))).toBeNull();
+  expect(mergeSlice(sliceTimeline(tl, -1, 40), sliceTimeline(tl, 45, 80))).toBeNull();
+  expect(mergeSlice(null, sliceTimeline(tl, 40, 80))).toBeNull();
 });

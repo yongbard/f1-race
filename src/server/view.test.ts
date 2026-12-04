@@ -36,7 +36,7 @@ test('known 에 있으면 pub·odds 를 빼고, 숨은 값은 어디에도 없�
   expect(JSON.stringify(m)).not.toMatch(/condition|changeChance|pitLap|Seed/);
 });
 test('시상 시간에는 최종 순위까지', () => {
-  const m = buildState(roundStart(600) + 450_000, rows, { t: 'sync', have: -1, known: [] });
+  const m = buildState(roundStart(600) + 150_000, rows, { t: 'sync', have: -1, known: [] });
   expect(m.cur.race!.finish).toEqual(tl600.finish);
 });
 test('준비 중인 다음 회차는 odds null', () => {

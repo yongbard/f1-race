@@ -5,7 +5,7 @@ import { DRIVERS, TEAMS } from './grid';
 
 export type Weather = 'sun' | 'cloud' | 'rain';
 export type Tyre = 'S' | 'H' | 'W';
-export const LAPS = 15;
+export const LAPS = 3;
 
 export interface RoundPublic {
   round: number;
@@ -19,7 +19,7 @@ export interface RoundPublic {
 export interface RoundSecret {
   condition: number[]; // 22, 바퀴당 초, 음수가 좋음
   changeChance: number; // 경기 중 날씨가 바뀔 확률 (맑음·흐림 → 비, 비 → 그침)
-  plan: { start: Tyre; pitLap: number }[]; // 11 팀
+  plan: { start: Tyre; pitLap: number | null }[]; // 11 팀, pitLap 바퀴 끝에 새 소프트로 (null 이면 끝까지)
 }
 
 export interface PaceCtx {
@@ -31,7 +31,7 @@ export interface PaceCtx {
   boost: number[];
 }
 
-const BASE_SEG = 2.8;
+const BASE_SEG = 4.0; // 한 바퀴(8구간) 약 35초
 
 // 구간 한 칸 기준 시간(초). race.ts 와 예선이 같이 쓴다.
 export function paceOf(car: number, c: PaceCtx): number {
@@ -41,8 +41,9 @@ export function paceOf(car: number, c: PaceCtx): number {
   let time = BASE_SEG * (1 - carf - drv - c.boost[d.team]);
   time *= 1 + c.wetness * (0.08 + 0.06 * (1 - d.wet));
   const care = 1.3 - d.tyre;
-  if (c.tyre === 'S') time += -0.05 + 0.012 * care * c.tyreAge + c.wetness * 0.9;
-  else if (c.tyre === 'H') time += 0.05 + 0.004 * care * c.tyreAge + c.wetness * 0.9;
+  // 3바퀴에서도 고를 게 있게 빨리 닳는다: 소프트는 2바퀴 타면 하드보다 느리다 (race.test 의 세 계획 비교)
+  if (c.tyre === 'S') time += -0.05 + 0.365 * care * c.tyreAge + c.wetness * 0.9;
+  else if (c.tyre === 'H') time += 0.05 + 0.165 * care * c.tyreAge + c.wetness * 0.9;
   else time += 0.02 + 0.003 * care * c.tyreAge + (1 - c.wetness) * 0.5;
   return time + c.condition / SEGS;
 }
@@ -53,9 +54,11 @@ export function sampleSecret(weather: Weather, rng: Rng): RoundSecret {
   const condition = DRIVERS.map(() => rng.normal() * 0.2); // 0.4 면 컨디션 정보 하나로 500 걸 때 회차당 +1,120 (src/tools/intelvalue.ts)
   const [lo, hi] = CHANGE[weather];
   const changeChance = lo + rng.next() * (hi - lo);
-  const plan = TEAMS.map(() => {
-    if (weather === 'rain') return { start: 'W' as Tyre, pitLap: rng.int(5, 10) };
-    return rng.next() < 0.5 ? { start: 'S' as Tyre, pitLap: rng.int(5, 8) } : { start: 'H' as Tyre, pitLap: rng.int(7, 10) };
+  // 마른 날 세 계획: 소프트 끝까지, 하드 끝까지, 소프트 → 1·2바퀴 끝 피트 → 소프트
+  const plan = TEAMS.map((): { start: Tyre; pitLap: number | null } => {
+    if (weather === 'rain') return { start: 'W', pitLap: null };
+    const x = rng.next();
+    return x < 1 / 3 ? { start: 'S', pitLap: null } : x < 2 / 3 ? { start: 'H', pitLap: null } : { start: 'S', pitLap: rng.int(1, 2) };
   });
   return { condition, changeChance, plan };
 }

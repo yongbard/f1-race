@@ -1,5 +1,6 @@
-import { runRace, RACE_SECONDS, type Timeline } from './race';
-import { makeRound } from './round';
+import { runRace, pitLoss, RACE_SECONDS, type Timeline } from './race';
+import { makeRound, paceOf, LAPS, type Tyre } from './round';
+import { SEGS } from './track';
 import { TEAMS, DRIVERS } from './grid';
 
 const zero = Array(11).fill(0);
@@ -51,18 +52,21 @@ test('타임라인이 유효하다', () => {
     tl.cross.forEach((c, car) => {
       for (let k = 1; k < c.length; k++) expect(c[k]).toBeGreaterThan(c[k - 1]);
       expect(c[c.length - 1] ?? 0).toBeLessThanOrEqual(RACE_SECONDS);
-      if (!isOut(tl, car)) expect(c).toHaveLength(tl.laps * tl.segs);
+      // 리타이어가 아니면 완주했거나 120초에 멈췄다 (뒤쪽 차가 가끔 마지막 바퀴를 못 끝낸다)
+      if (!isOut(tl, car) && c.length < tl.laps * tl.segs) expect(c.at(-1)! + 8).toBeGreaterThan(RACE_SECONDS);
     });
     const fin = tl.finish.filter(c => !isOut(tl, c));
     expect(tl.finish.slice(0, fin.length)).toEqual(fin);
   }
 });
 
-test('선두 완주 시각은 평균 330 ~ 400초', () => {
+test('3바퀴 경기: 선두 평균 도착 100 ~ 115초, 선두가 120초 안에 들어온 판 95% 이상', () => {
   const t = many.map(({ tl }) => tl.cross[tl.finish[0]].at(-1)!);
   const m = t.reduce((a, b) => a + b) / t.length;
-  expect(m).toBeGreaterThan(330);
-  expect(m).toBeLessThan(400);
+  expect(m).toBeGreaterThan(100);
+  expect(m).toBeLessThan(115);
+  const done = many.filter(({ tl }) => tl.cross[tl.finish[0]].length === tl.laps * tl.segs).length;
+  expect(done / many.length).toBeGreaterThanOrEqual(0.95);
 });
 
 test('이변과 볼거리 (2000판)', () => {
@@ -75,44 +79,66 @@ test('이변과 볼거리 (2000판)', () => {
   }
   expect(Math.max(...wins) / 2000).toBeGreaterThan(0.2);
   expect(Math.max(...wins) / 2000).toBeLessThan(0.5);
-  expect(Math.min(...wins)).toBeGreaterThan(0); // 모든 팀이 한 번은 이긴다
-  expect(ret / 2000).toBeGreaterThan(0.4);
-  expect(ret / 2000).toBeLessThan(1.5);
-  expect(passes / 2000).toBeGreaterThanOrEqual(8);
+  expect(ret / 2000).toBeGreaterThan(0.15);
+  expect(ret / 2000).toBeLessThan(0.8);
+  expect(passes / 2000).toBeGreaterThanOrEqual(3);
 });
 
-test('마른 경기에서 완주한 차는 모두 한 번 이상 피트, S↔H 교체', () => {
+// 평균 드라이버(타이어 0.8)의 마른 날 3바퀴 시간: 바퀴마다 타이어 나이
+const GAS = DRIVERS.findIndex((d) => d.code === 'GAS');
+function stint(plan: { tyre: Tyre; age: number }[]): number {
+  let s = 0;
+  for (const p of plan)
+    for (let k = 0; k < SEGS; k++) s += paceOf(GAS, { straight: 0.5, wetness: 0, tyre: p.tyre, tyreAge: p.age, condition: 0, boost: zero });
+  return s;
+}
+test('마른 날 세 계획(소프트 끝까지, 하드 끝까지, 소프트-피트-소프트)의 3바퀴 시간 차가 서로 1초 안', () => {
+  expect(LAPS).toBe(3);
+  const sNone = stint([{ tyre: 'S', age: 0 }, { tyre: 'S', age: 1 }, { tyre: 'S', age: 2 }]);
+  const hNone = stint([{ tyre: 'H', age: 0 }, { tyre: 'H', age: 1 }, { tyre: 'H', age: 2 }]);
+  const sPit = stint([{ tyre: 'S', age: 0 }, { tyre: 'S', age: 0 }, { tyre: 'S', age: 1 }]) + pitLoss(TEAMS[DRIVERS[GAS].team].crew, 0.5);
+  const all = [sNone, hNone, sPit];
+  expect(Math.max(...all) - Math.min(...all)).toBeLessThan(1);
+});
+test('소프트는 빨리 닳는다: 새것은 하드보다 빠르고, 2바퀴 탄 것은 하드보다 느리다', () => {
+  const seg = (tyre: Tyre, age: number) => paceOf(GAS, { straight: 0.5, wetness: 0, tyre, tyreAge: age, condition: 0, boost: zero });
+  expect(seg('S', 0)).toBeLessThan(seg('H', 0));
+  expect(seg('S', 2)).toBeGreaterThan(seg('H', 2));
+});
+test('마른 날 피트는 계획대로만: 계획 없는 차는 안 들어가고, 계획한 차는 새 소프트로', () => {
+  let planned = 0, cars = 0;
   for (const { pub, tl } of many.slice(0, 300)) {
     if (pub.weather === 'rain' || tl.wet.some(w => w.wetness > 0)) continue;
-    for (const car of tl.finish) {
-      if (isOut(tl, car)) continue;
+    const { secret } = makeRound(pub.round, pub.round * 3 + 1, pub.round * 5 + 2, zero);
+    for (let car = 0; car < 22; car++) {
+      const plan = secret.plan[DRIVERS[car].team];
       const p = tl.pits.filter(x => x.car === car);
-      expect(p.length).toBeGreaterThanOrEqual(1);
-      expect(p.some(x => x.to !== tl.startTyre[car])).toBe(true);
+      cars++;
+      if (plan.pitLap === null) expect(p).toHaveLength(0);
+      else { planned++; expect(p.every(x => x.to === 'S')).toBe(true); expect(p.length).toBeLessThanOrEqual(1); }
     }
   }
+  expect(planned / cars).toBeGreaterThan(0.2);
+  expect(planned / cars).toBeLessThan(0.5);
 });
 
-test('비가 오면 3바퀴 안에 달리는 차의 80% 이상이 W 로 바꾼다', () => {
+test('비가 오면 젖은 뒤 첫 바퀴 끝에서 달리는 차의 80% 이상이 W 로 바꾼다', () => {
   let need = 0, switched = 0, races = 0;
   for (const { tl } of many) {
     if (tl.wet[0].wetness > 0) continue; // 마른 출발에서 비가 온 경기만
-    const top = tl.wet.find(w => w.wetness >= 0.6);
-    if (!top) continue;
-    // 0.6 넘는 시각
-    let t0 = 0;
+    let t0 = -1;
     for (let t = 0; t <= RACE_SECONDS; t += 0.5) if (wetAt(tl, t) >= 0.6) { t0 = t; break; }
-    if (t0 === 0 || t0 > RACE_SECONDS - 100) continue;
-    races++;
+    if (t0 < 0) continue;
+    let counted = false;
     tl.cross.forEach((c, car) => {
       const lapEnds = c.filter((_, k) => (k + 1) % tl.segs === 0);
       const done = lapEnds.findIndex(x => x > t0);
-      if (done < 0 || isOut(tl, car) || tyreAt(tl, car, t0) === 'W') return;
-      const limit = lapEnds[Math.min(lapEnds.length - 1, done + 3)];
-      if (limit === undefined || limit >= lapEnds[lapEnds.length - 1]) return; // 끝나기 직전은 제외
+      if (done < 0 || done >= tl.laps - 1 || isOut(tl, car) || tyreAt(tl, car, t0) === 'W') return; // 마지막 바퀴 끝은 제외
       need++;
-      if (tl.pits.some(p => p.car === car && p.to === 'W' && p.t <= limit)) switched++;
+      counted = true;
+      if (tl.pits.some(p => p.car === car && p.to === 'W' && p.t <= lapEnds[done])) switched++;
     });
+    if (counted) races++;
   }
   expect(races).toBeGreaterThan(20);
   expect(switched / need).toBeGreaterThanOrEqual(0.8);

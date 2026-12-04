@@ -11,11 +11,12 @@ test('날씨 정보 글은 출발 날씨에 따라', () => {
 });
 
 test('타이어 계획은 팀마다', () => {
-  const plan = TEAMS.map((_, i) => ({ start: i === 0 ? 'S' as const : i === 1 ? 'H' as const : 'W' as const, pitLap: 6 }));
+  const plan = TEAMS.map((_, i) => (i === 0 ? { start: 'S' as const, pitLap: 2 } : i === 1 ? { start: 'H' as const, pitLap: null } : i === 2 ? { start: 'S' as const, pitLap: null } : { start: 'W' as const, pitLap: null }));
   const html = intelText({ what: 'tyres', plan }, pub('sun'));
   expect(html).toContain(`${TEAMS[0].name}`);
-  expect(html).toContain('소프트 출발, 6바퀴에 하드로');
-  expect(html).toContain('하드 출발, 6바퀴에 소프트로');
+  expect(html).toContain('소프트 출발, 2바퀴 끝에 새 소프트로');
+  expect(html).toContain('하드로 끝까지');
+  expect(html).toContain('소프트로 끝까지');
   expect(html).toContain('비 타이어 출발');
 });
 

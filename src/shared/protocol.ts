@@ -74,7 +74,7 @@ export interface FameRow { season: number; kind: 'money' | 'driver' | 'team'; ra
 /** 산 사람에게만 보내는 다음 회차 숨은 값 */
 export type IntelData =
   | { what: 'weather'; chance: number }
-  | { what: 'tyres'; plan: { start: Tyre; pitLap: number }[] }
+  | { what: 'tyres'; plan: { start: Tyre; pitLap: number | null }[] }
   | { what: 'form'; condition: number[] };
 
 export interface SponsorInfo {

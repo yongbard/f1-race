@@ -9,7 +9,7 @@ test('화면 시각에 달리는 차의 다음 통과를 늘 안다', () => {
   const margin = (DELAY_MS - SYNC_MS - 1000) / 1000;
   const zero = Array(11).fill(0);
   let misses = 0, checks = 0;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 60; i++) {
     const { pub, secret } = makeRound(i, i * 3 + 1, i * 5 + 2, zero);
     const tl = runRace(pub, secret, i * 7 + 3, zero);
     tl.cross.forEach((c, car) => {
@@ -23,6 +23,6 @@ test('화면 시각에 달리는 차의 다음 통과를 늘 안다', () => {
       }
     });
   }
-  expect(checks).toBeGreaterThan(100_000);
+  expect(checks).toBeGreaterThan(100_000); // 3바퀴 2분 경기 60판
   expect(misses).toBe(0);
 });

@@ -3,8 +3,8 @@ import { makeRng } from './rng';
 import { DRIVERS, TEAMS } from './grid';
 import { paceOf, type RoundPublic, type RoundSecret, type Tyre } from './round';
 
-export const RACE_SECONDS = 420;
-export const GRID_GAP = 0.015; // 출발 칸 하나의 거리 (바퀴 단위)
+export const RACE_SECONDS = 120;
+export const GRID_GAP = 0.004; // 출발 칸 하나의 거리 (바퀴 단위)
 
 export interface Timeline {
   round: number;
@@ -28,12 +28,15 @@ export interface Tuning {
 export const DEFAULT_TUNING: Tuning = { incident: 0.0017, scChance: 0.5, passBase: 0.15 };
 
 const NOISE = 0.04; // 구간 시간 잡음 (초)
-const SC_SEG = 4.2; // 세이프티카 중 구간 시간
-const LAP_EST = 25; // 날씨 변화·세이프티카 길이 계산용 바퀴 시간
+const SC_SEG = 6.5; // 세이프티카 중 구간 시간
+const LAP_EST = 36; // 날씨 변화·세이프티카 길이 계산용 바퀴 시간
 const HOLD = 0.3; // 추월 실패 때 앞차와의 간격
 const SC_GAP = 0.4;
 const WET_STEP = 5;
 const FREE_PASS = 1;
+
+/** 피트에서 잃는 시간 (드물게 1.5초 더 잃는 것은 빼고). r 은 0 ~ 1 난수 */
+export const pitLoss = (crew: number, r: number) => 3.2 - crew * 1.2 + r;
 
 function wetness(x: number, w0: number, tc: number, w1: number, ramp: number): number {
   if (tc < 0 || x <= tc) return w0;
@@ -55,7 +58,6 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
   const age = new Int32Array(n);
   const out = new Uint8Array(n);
   const done = new Uint8Array(n);
-  const needSince = new Int32Array(n).fill(-1);
   const stopped = new Uint8Array(n); // 마른 계획 피트를 했나
   const lastAt = new Float64Array(B + 1).fill(-Infinity); // 경계마다 마지막으로 지난 시각
   const tyre: Tyre[] = DRIVERS.map((d) => secret.plan[d.team].start);
@@ -69,7 +71,7 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
   const w0 = pub.weather === 'rain' ? 0.8 : 0;
   const wet: Timeline['wet'] = [{ t: 0, wetness: w0 }];
   const changes = rng.next() < secret.changeChance;
-  const changeLap = rng.int(3, 11);
+  const changeLap = rng.int(1, 2);
   let tc = -1, w1 = w0, ramp = 0;
   let scFrom = -1, scTo = -1; // 세이프티카는 한 번에 하나
   const ctx = { straight: 0, wetness: 0, tyre: 'S' as Tyre, tyreAge: 0, condition: 0, boost };
@@ -89,7 +91,7 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
       if (changes && tc < 0 && lap >= changeLap) {
         tc = now;
         w1 = w0 > 0 ? 0 : 0.8;
-        ramp = (w0 > 0 ? 4 : 2) * LAP_EST;
+        ramp = (w0 > 0 ? 1.5 : 0.75) * LAP_EST;
         // 5초마다 점을 남긴다: 화면은 6초 늦게 그리므로 늘 다음 점을 갖고 있다
         wet.push({ t: tc, wetness: w0 });
         for (let x = WET_STEP; x < ramp; x += WET_STEP) wet.push({ t: tc + x, wetness: Math.round((w0 + ((w1 - w0) * x) / ramp) * 1000) / 1000 });
@@ -99,21 +101,16 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
       const lapsLeft = pub.laps - lap;
       let want: Tyre | null = null;
       if (w > 0.5 && tyre[c] !== 'W') want = 'W';
-      else if (w < 0.3 && tyre[c] === 'W') want = lapsLeft <= 6 ? 'S' : 'H';
-      let to: Tyre | null = null;
-      if (want) {
-        if (needSince[c] < 0) needSince[c] = lap;
-        if (lap - needSince[c] >= Math.round((1 - team.strategist) * 3)) to = want;
-      } else {
-        needSince[c] = -1;
-        if (!stopped[c] && w < 0.3 && tyre[c] !== 'W' && lap >= secret.plan[d.team].pitLap) to = tyre[c] === 'S' ? 'H' : 'S';
-      }
+      else if (w < 0.3 && tyre[c] === 'W') want = 'S';
+      // 3바퀴라 날씨가 바뀌면 바로 바꾼다 (기다릴 바퀴가 없다)
+      let to: Tyre | null = want;
+      const pitLap = secret.plan[d.team].pitLap;
+      if (!want && !stopped[c] && w < 0.3 && tyre[c] !== 'W' && pitLap !== null && lap >= pitLap) to = 'S';
       if (to && lapsLeft > 0) {
-        extra += 5.5 - team.crew * 2 + rng.next() + (rng.next() < 0.03 ? 3 : 0);
+        extra += pitLoss(team.crew, rng.next()) + (rng.next() < 0.03 ? 1.5 : 0);
         if (to !== 'W') stopped[c] = 1;
         tyre[c] = to;
         age[c] = 0;
-        needSince[c] = -1;
         pits.push({ car: c, t: now, to });
       }
     }
@@ -138,7 +135,7 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
       out[c] = 1;
       if (crash && !(rt >= scFrom && rt < scTo) && rng.next() < tu.scChance && rt < RACE_SECONDS) {
         scFrom = rt;
-        scTo = Math.min(RACE_SECONDS, rt + LAP_EST * 1.5);
+        scTo = Math.min(RACE_SECONDS, rt + LAP_EST * 0.75);
         sc.push({ from: scFrom, to: scTo });
       }
       continue;
@@ -156,7 +153,7 @@ export function runRace(pub: RoundPublic, secret: RoundSecret, raceSeed: number,
         if (rng.next() >= pass) arrive = ahead + HOLD;
       }
     }
-    if (arrive > RACE_SECONDS) { done[c] = 1; continue; } // 420초에 멈춘다
+    if (arrive > RACE_SECONDS) { done[c] = 1; continue; } // 120초에 멈춘다
     if (arrive <= now) arrive = now + 0.01;
     arrive = Math.round(arrive * 1000) / 1000; // 저장 크기를 줄이려고 1/1000초
     t[c] = arrive;

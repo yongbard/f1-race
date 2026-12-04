@@ -9,7 +9,7 @@ test('같은 시드는 같은 회차', () => {
 test('그리드는 0~21 의 순열', () => {
   const { pub } = makeRound(5, 11, 22, zero);
   expect([...pub.grid].sort((a, b) => a - b)).toEqual([...Array(22).keys()]);
-  expect(pub.laps).toBe(15);
+  expect(pub.laps).toBe(3);
   expect(pub.round).toBe(5);
 });
 test('날씨 비율은 맑음 50, 흐림 30, 비 20 (±5%)', () => {
@@ -27,8 +27,10 @@ test('숨은 값의 범위', () => {
     expect(secret.condition).toHaveLength(22);
     expect(secret.plan).toHaveLength(11);
     for (const p of secret.plan) {
-      expect(p.pitLap).toBeGreaterThanOrEqual(5); expect(p.pitLap).toBeLessThanOrEqual(10);
-      if (pub.weather === 'rain') expect(p.start).toBe('W'); else expect(['S', 'H']).toContain(p.start);
+      if (pub.weather === 'rain') expect(p).toEqual({ start: 'W', pitLap: null });
+      else if (p.start === 'H') expect(p.pitLap).toBeNull();
+      else if (p.pitLap !== null) { expect(p.start).toBe('S'); expect([1, 2]).toContain(p.pitLap); }
+      else expect(p.start).toBe('S');
     }
   }
 });

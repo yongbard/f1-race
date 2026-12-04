@@ -30,7 +30,7 @@ export function intelText(data: IntelData, pub: RoundPublic): string {
   }
   if (data.what === 'tyres') {
     return data.plan.map((p, t) => {
-      const text = p.start === 'W' ? '비 타이어 출발' : `${TYRE[p.start]} 출발, ${p.pitLap}바퀴에 ${TYRE[p.start === 'S' ? 'H' : 'S']}로`;
+      const text = p.start === 'W' ? '비 타이어 출발' : p.pitLap === null ? `${TYRE[p.start]}로 끝까지` : `${TYRE[p.start]} 출발, ${p.pitLap}바퀴 끝에 새 소프트로`;
       return `<div class="row"><span class="bar" style="background:${TEAMS[t].color}"></span><span class="name">${TEAMS[t].name}</span><span>${text}</span></div>`;
     }).join('');
   }
