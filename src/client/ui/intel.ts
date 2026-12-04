@@ -37,7 +37,7 @@ export function intelText(data: IntelData, pub: RoundPublic): string {
   }
   return data.condition.map((c, car) => [c, car]).sort((a, b) => a[0] - b[0]).map(([c, car]) => {
     const d = DRIVERS[car];
-    const v = `${c > 0 ? '+' : c < 0 ? '−' : ''}${Math.abs(c).toFixed(2)}`;
+    const v = `${c > 0 ? '+' : c < 0 ? '−' : ''}${Math.abs(c).toFixed(3)}`;
     return `<div class="row"><span class="bar" style="background:${TEAMS[d.team].color}"></span><span class="name">${d.ko} <span class="team">${TEAMS[d.team].ko}</span></span>` +
       `<span class="odd num ${c < 0 ? 'good' : c > 0 ? 'bad' : ''}">${v}초</span></div>`;
   }).join('');

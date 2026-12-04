@@ -30,3 +30,9 @@ test('컨디션은 좋은 순', () => {
   expect(html).toContain('−0.40');
   expect(html).toContain('+0.30');
 });
+
+test('컨디션 폭이 작아도(5단계 0.015) 차이가 보이게 소수 셋째 자리', () => {
+  const condition = Array(22).fill(0);
+  condition[1] = -0.012;
+  expect(intelText({ what: 'form', condition }, pub('sun'))).toContain('−0.012초');
+});
