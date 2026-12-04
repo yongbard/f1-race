@@ -298,7 +298,7 @@ function tick() {
     hudRight.textContent = wet > 0.3 ? WEATHER.rain : WEATHER[r.pub.weather === 'rain' ? 'cloud' : r.pub.weather];
     const focus = cam !== null && states.some((s) => s.car === cam && !s.retired) ? cam : null;
     if (focus === null) drawSide(main, states, lanes, wet, frame, null, slow);
-    else drawChase(main, r.pub.track, states, focus, wet, frame);
+    else drawChase(main, r.pub.track, states, lanes, focus, wet, frame);
     drawMinimap(mini, r.pub.track, states, cam, mineIn(r.round));
     camtag.textContent = focus === null ? '중계' : '따라가기';
   }
