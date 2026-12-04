@@ -26,6 +26,11 @@ export function betGate(a: Att, now: number): Extract<BetError, 'login' | 'auth'
   return a.exp <= now ? 'auth' : null;
 }
 
+/** 관리자 소켓인가: 로그인했고 만료 전이고 uid 가 서버 변수 ADMIN_UID 와 같다. 변수가 비면 아무도 아니다 */
+export function isAdmin(a: Att, now: number, adminUid: string): boolean {
+  return !!adminUid && a.uid === adminUid && a.exp > now;
+}
+
 /** 정보를 살 회차의 숨은 값. 다음 회차가 아니면 읽지도 않는다 */
 export function secretForIntel(round: number, now: number, read: (n: number) => RoundSecret | null): RoundSecret | null {
   return round === roundAt(now) + 1 ? read(round) : null;

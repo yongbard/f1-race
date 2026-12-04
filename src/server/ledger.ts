@@ -25,7 +25,8 @@ const meta = (db: Db) => new Map(db.exec<{ k: string; v: number }>(Q_META).toArr
 const setMeta = (db: Db, k: string, v: number) => db.exec('INSERT OR REPLACE INTO meta(k, v) VALUES (?, ?)', k, v);
 type LookRow = { title: string | null; color: number | null; flag: number | null };
 const look = (r: LookRow): Look => ({ title: r.title ?? null, color: r.color ?? null, flag: r.flag ?? null });
-const moneyOf = (db: Db, uid: string) => db.exec<{ money: number }>('SELECT money FROM players WHERE uid = ?', uid).toArray()[0]?.money;
+/** 돈과 정지 여부. 없는 사람은 undefined */
+const playerOf = (db: Db, uid: string) => db.exec<{ money: number; banned: number }>('SELECT money, banned FROM players WHERE uid = ?', uid).toArray()[0];
 
 export function readWorld(db: Db, now: number): World {
   const m = meta(db);
@@ -37,13 +38,16 @@ export function readWorld(db: Db, now: number): World {
 }
 
 export function ensurePlayer(db: Db, uid: string, name: string, now: number): void {
-  db.exec('INSERT INTO players(uid, name, money, created) VALUES (?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET name = excluded.name',
+  // 관리자가 바꾼 이름(admin_name)은 로그인 아이디로 되돌리지 않는다
+  db.exec(`INSERT INTO players(uid, name, money, created) VALUES (?, ?, ?, ?)
+    ON CONFLICT(uid) DO UPDATE SET name = coalesce(admin_name, excluded.name)`,
     uid, name, START_MONEY, now);
 }
 
 export function placeBet(db: Db, uid: string, b: BetInput, now: number, odds: Odds | null): BetError | null {
-  const p = db.exec<{ money: number }>('SELECT money FROM players WHERE uid = ?', uid).toArray()[0];
+  const p = db.exec<{ money: number; banned: number }>('SELECT money, banned FROM players WHERE uid = ?', uid).toArray()[0];
   if (!p) return 'login';
+  if (p.banned) return 'banned';
   const s = db.exec<{ stake: number | null; n: number }>(
     'SELECT sum(stake) AS stake, count(*) AS n FROM bets WHERE uid = ? AND round = ?', uid, b.round).toArray()[0];
   const err = checkBet(b, { now, odds, money: p.money, roundStake: s.stake ?? 0, roundCount: s.n });
@@ -206,8 +210,10 @@ function intelData(what: IntelWhat, s: RoundSecret): IntelData {
 /** 다음 회차 정보 사기. 이미 샀으면 돈을 빼지 않고 다시 준다 */
 export function buyIntel(db: Db, uid: string, round: number, what: IntelWhat, now: number, secret: RoundSecret | null):
   { err: SpendError } | { data: IntelData } {
-  const money = moneyOf(db, uid);
-  if (money === undefined) return { err: 'login' };
+  const p = playerOf(db, uid);
+  if (!p) return { err: 'login' };
+  if (p.banned) return { err: 'banned' };
+  const money = p.money;
   if (!INTEL_WHATS.includes(what)) return { err: 'bad' };
   if (isOpener(round)) return { err: 'opener' };
   if (round !== roundAt(now) + 1 || now >= roundStart(round) || !secret) return { err: 'closed' };
@@ -222,8 +228,10 @@ export function buyIntel(db: Db, uid: string, round: number, what: IntelWhat, no
 }
 
 export function buyItem(db: Db, uid: string, item: string): SpendError | null {
-  const money = moneyOf(db, uid);
-  if (money === undefined) return 'login';
+  const p = playerOf(db, uid);
+  if (!p) return 'login';
+  if (p.banned) return 'banned';
+  const money = p.money;
   const price = itemPrice(item);
   if (price === null) return 'bad';
   if (db.exec('SELECT 1 FROM owned WHERE uid = ? AND item = ?', uid, item).toArray().length) return 'owned';
@@ -235,7 +243,9 @@ export function buyItem(db: Db, uid: string, item: string): SpendError | null {
 
 /** 이름 꾸미기: 칭호는 얻은 업적, 색·깃발은 산 것만. 하나라도 아니면 아무것도 바꾸지 않는다 */
 export function wear(db: Db, uid: string, l: Look): SpendError | null {
-  if (moneyOf(db, uid) === undefined) return 'login';
+  const p = playerOf(db, uid);
+  if (!p) return 'login';
+  if (p.banned) return 'banned';
   const owns = (item: string) => db.exec('SELECT 1 FROM owned WHERE uid = ? AND item = ?', uid, item).toArray().length > 0;
   if (l.title !== null && (titleText(l.title) === null ||
     !db.exec('SELECT 1 FROM achievements WHERE uid = ? AND key = ?', uid, l.title).toArray().length)) return 'bad';

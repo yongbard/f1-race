@@ -23,7 +23,8 @@ export type ClientMsg =
   | { t: 'sponsor'; id: number; team: number; amount: number }
   | { t: 'intel'; id: number; round: number; what: IntelWhat } // 답 data 는 IntelData (이미 샀으면 무료로 다시)
   | { t: 'shop'; id: number; item: string }
-  | { t: 'wear'; id: number; look: Look };
+  | { t: 'wear'; id: number; look: Look }
+  | { t: 'admin'; id: number; op: AdminOp }; // 관리자만 (서버가 ADMIN_UID 로 확인)
 
 /** 답을 기다리는 메시지 (화면은 id 를 빼고 보낸다) */
 export type Request = Exclude<ClientMsg, { t: 'sync' }>;
@@ -37,7 +38,7 @@ export interface RoundView {
   race: TimelineSlice | null;
 }
 
-export type StateMsg = { t: 'state'; now: number; cur: RoundView; next: RoundView | null; me: Me | null };
+export type StateMsg = { t: 'state'; now: number; cur: RoundView; next: RoundView | null; me: Me | null; notice: string | null };
 export type Reply = { t: 'reply'; id: number; ok: boolean; code?: BetError | SpendError; data?: unknown };
 export type ServerMsg = StateMsg | Reply;
 
@@ -88,3 +89,18 @@ export interface SponsorInfo {
   last: { hour: number; winners: number[]; wins: number[] } | null; // 지난 1시간 결과
 }
 export type SpendError = 'login' | 'auth' | 'bad' | 'small' | 'money' | 'closed' | 'opener' | 'owned' | 'banned';
+
+// ---- 관리자 ----
+export type AdminOp =
+  | { op: 'give'; uid: string | null; amount: number; reason: string } // uid null = 전체, 음수 = 빼기
+  | { op: 'users'; q: string }
+  | { op: 'ban'; uid: string; on: boolean; reason: string }
+  | { op: 'rename'; uid: string; name: string }
+  | { op: 'void'; round: number } // 정산 안 된 회차의 베팅을 전액 환불
+  | { op: 'notice'; text: string | null }
+  | { op: 'status' }
+  | { op: 'log' }
+  | { op: 'reset'; confirm: string }; // confirm 이 '리셋' 일 때만
+export interface AdminUser { uid: string; name: string; money: number; banned: boolean; created: number }
+export interface AdminLogRow { at: number; op: string; target: string | null; amount: number | null; reason: string | null }
+export interface AdminStatus { sockets: number; round: number; roundStatus: string | null; nextStatus: string | null; oddsRuns: number | null; lastAlarm: number }

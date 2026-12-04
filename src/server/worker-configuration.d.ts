@@ -5,6 +5,7 @@ interface __BaseEnv_Env {
 	SUPABASE_URL: "https://vhqtocjffyriemovnier.supabase.co";
 	SUPABASE_ANON_KEY: "sb_publishable_ugZFQLyWCO4FHPSyJnLVCw_FWJpdN4X";
 	DEV_AUTH: string;
+	ADMIN_UID: string;
 	PADDOCK: DurableObjectNamespace<import("./worker").Paddock>;
 }
 declare namespace Cloudflare {

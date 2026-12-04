@@ -8,12 +8,13 @@ import { randomSeed } from '../sim/rng';
 import { makeRound, boostOfPub, type RoundPublic, type RoundSecret } from '../sim/round';
 import { runRace } from '../sim/race';
 import { newAcc, oddsChunk, finalizeOdds, ODDS_CHUNK, ODDS_RUNS, type OddsAcc } from '../sim/odds';
-import type { Me, Reply } from '../shared/protocol';
+import type { AdminOp, AdminStatus, Me, Reply } from '../shared/protocol';
 import { seasonOf } from '../shared/economy';
 import { hourOfRound } from '../shared/spend';
 import { parse } from './parse';
 import { checkToken } from './auth';
-import { pickEvict, betGate, oddsForBet, secretForIntel, MAX_SOCKETS, FULL_CODE, type Att } from './sockets';
+import { pickEvict, betGate, isAdmin, oddsForBet, secretForIntel, MAX_SOCKETS, FULL_CODE, type Att } from './sockets';
+import * as A from './admin';
 import { migrate, type Db } from './schema';
 import * as L from './ledger';
 import type { Timeline } from '../sim/race';
@@ -26,12 +27,15 @@ export class Paddock extends DurableObject<Env> {
   private db: Db;
   private cache = new Map<number, RoundRow>();
   private meCache = new Map<string, { round: number; me: Me }>();
+  private notice: string | null = null; // 공지 (바뀔 때만 표를 다시 읽는다)
+  private lastAlarm = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     this.db = this.sql as unknown as Db; // SqlStorage 의 제네릭 제약만 다르다
     migrate(this.db, Date.now());
+    this.notice = A.notice(this.db);
   }
 
   private row(n: number): RoundRow | null {
@@ -94,6 +98,7 @@ export class Paddock extends DurableObject<Env> {
 
   async alarm(): Promise<void> {
     const now = Date.now();
+    this.lastAlarm = now;
     const { action } = nextAction(now, L.readWorld(this.db, now));
     if (action) this.run(action, now);
     await this.schedule();
@@ -130,7 +135,7 @@ export class Paddock extends DurableObject<Env> {
     const now = Date.now();
     const a = att(ws);
     if (msg.t === 'sync') {
-      ws.send(JSON.stringify(buildState(now, (n) => this.row(n), msg, this.me(a, now))));
+      ws.send(JSON.stringify(buildState(now, (n) => this.row(n), msg, this.me(a, now), this.notice)));
       return;
     }
     const reply = (r: Omit<Reply, 't' | 'id'>) => ws.send(JSON.stringify({ t: 'reply', id: msg.id, ...r } satisfies Reply));
@@ -155,6 +160,12 @@ export class Paddock extends DurableObject<Env> {
       const err = this.ctx.storage.transactionSync(() => L.placeBet(this.db, a.uid!, msg.bet, now, odds));
       this.meCache.delete(a.uid!);
       return reply(err ? { ok: false, code: err } : { ok: true });
+    }
+    if (msg.t === 'admin') {
+      // 관리자가 아니면 아무것도 읽지 않고 거절
+      if (!isAdmin(a, now, this.env.ADMIN_UID ?? '')) return reply({ ok: false, code: 'bad' });
+      const r = this.admin(msg.op, now);
+      return reply('err' in r ? { ok: false, code: r.err } : { ok: true, data: r.data });
     }
     if (msg.t === 'cancel') {
       const gate = betGate(a, now);
@@ -188,6 +199,33 @@ export class Paddock extends DurableObject<Env> {
       return reply({ ok: true, data: L.history(this.db, a.uid) });
     }
     reply({ ok: true, data: msg.what === 'fame' ? L.fameList(this.db) : L.seasonInfo(this.db, seasonOf(roundAt(now))) });
+  }
+
+  private admin(op: AdminOp, now: number): { err: 'bad' | 'closed' } | { data?: unknown } {
+    if (op.op === 'status') {
+      const cur = roundAt(now);
+      const acc = this.sql.exec<{ odds_acc: string | null }>('SELECT odds_acc FROM rounds WHERE round = ?', cur + 1).toArray()[0]?.odds_acc;
+      const data: AdminStatus = {
+        sockets: this.ctx.getWebSockets().length, round: cur, roundStatus: this.row(cur)?.status ?? null,
+        nextStatus: this.row(cur + 1)?.status ?? null, oddsRuns: acc ? (JSON.parse(acc) as OddsAcc).runs : null, lastAlarm: this.lastAlarm,
+      };
+      return { data };
+    }
+    if (op.op === 'users') return { data: A.users(this.db, op.q) };
+    if (op.op === 'log') return { data: A.recent(this.db) };
+    const err = this.ctx.storage.transactionSync(() => {
+      if (op.op === 'give') return A.give(this.db, op.uid, op.amount, op.reason, now);
+      if (op.op === 'ban') return A.ban(this.db, op.uid, op.on, op.reason, now);
+      if (op.op === 'rename') return A.rename(this.db, op.uid, op.name, now);
+      if (op.op === 'void') return A.voidRound(this.db, op.round, now);
+      if (op.op === 'notice') return A.setNotice(this.db, op.text, now);
+      return A.reset(this.db, op.confirm, now);
+    });
+    if (err) return { err };
+    this.meCache.clear(); // 돈·이름·정지가 바뀌었을 수 있다
+    if (op.op === 'notice') this.notice = A.notice(this.db);
+    if (op.op === 'reset') { this.cache.clear(); void this.schedule(); }
+    return {};
   }
 
   async webSocketClose(ws: WebSocket, code: number): Promise<void> {

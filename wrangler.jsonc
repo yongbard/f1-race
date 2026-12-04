@@ -11,8 +11,10 @@
   "triggers": { "crons": ["*/10 * * * *"] },
   "observability": { "enabled": true },
   // 로그인 확인용 Supabase 주소와 공개 키 (둘 다 공개 값). 로컬 시험용 DEV_AUTH 는 .dev.vars 에만
+  // ADMIN_UID: 운영자 계정의 Supabase 사용자 번호 (비어 있으면 관리자 없음). 로컬은 .dev.vars 의 값이 덮는다
   "vars": {
     "SUPABASE_URL": "https://vhqtocjffyriemovnier.supabase.co",
-    "SUPABASE_ANON_KEY": "sb_publishable_ugZFQLyWCO4FHPSyJnLVCw_FWJpdN4X"
+    "SUPABASE_ANON_KEY": "sb_publishable_ugZFQLyWCO4FHPSyJnLVCw_FWJpdN4X",
+    "ADMIN_UID": ""
   }
 }

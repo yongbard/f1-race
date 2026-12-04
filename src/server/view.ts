@@ -24,7 +24,7 @@ function view(round: number, row: RoundRow | null, known: number[]): RoundView {
   return v;
 }
 
-export function buildState(now: number, rows: (n: number) => RoundRow | null, msg: SyncMsg, me: Me | null = null): StateMsg {
+export function buildState(now: number, rows: (n: number) => RoundRow | null, msg: SyncMsg, me: Me | null = null, notice: string | null = null): StateMsg {
   const cur = roundAt(now);
   const curRow = rows(cur);
   const elapsed = Math.floor((now - roundStart(cur)) / 100) / 10;
@@ -33,5 +33,5 @@ export function buildState(now: number, rows: (n: number) => RoundRow | null, ms
   const c = view(cur, curRow, msg.known);
   if (curRow?.timeline) c.race = sliceTimeline(curRow.timeline, from, upTo);
   const nextRow = rows(cur + 1);
-  return { t: 'state', now, cur: c, next: nextRow ? view(cur + 1, nextRow, msg.known) : null, me };
+  return { t: 'state', now, cur: c, next: nextRow ? view(cur + 1, nextRow, msg.known) : null, me, notice };
 }
