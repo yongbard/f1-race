@@ -16,6 +16,7 @@ import { openLogin, loginOnStart } from './ui/login';
 import { openBetSheet } from './ui/betsheet';
 import { settledNow } from './settle';
 import { renderMe } from './ui/me';
+import { renderRank } from './ui/rank';
 import { renderIntel } from './ui/intel';
 import { renderSponsor, openSponsorSheet } from './ui/sponsor';
 import { nextBarHtml, noticeHtml, GUIDE_HTML, guideSeen, markGuideSeen, type NextState } from './ui/top';
@@ -30,7 +31,7 @@ const main = $<HTMLCanvasElement>('main').getContext('2d')!;
 const mini = $<HTMLCanvasElement>('mini').getContext('2d')!;
 const hudLeft = $('hud-left'), hudRight = $('hud-right'), camtag = $('camtag');
 const noticeEl = $('notice'), nextbar = $('nextbar'), guide = $('guide');
-const board = $('board'), bet = $('bet'), intel = $('intel'), sponsorPanel = $('sponsor'), mePanel = $('me'), moneyBtn = $<HTMLButtonElement>('money'), toastEl = $('toast');
+const board = $('board'), bet = $('bet'), intel = $('intel'), sponsorPanel = $('sponsor'), rankPanel = $('rank'), mePanel = $('me'), moneyBtn = $<HTMLButtonElement>('money'), toastEl = $('toast');
 
 const url = import.meta.env.VITE_SERVER_URL ?? 'ws://127.0.0.1:8787/ws';
 let state: State | null = null;
@@ -52,7 +53,7 @@ const net = new Net(url, (s) => {
 auth?.onChange(() => {
   net.reauth();
   renderMoney();
-  if (tab === 'me') setTimeout(() => void loadMe(), 1000); // 로그인·로그아웃 뒤 내 기록을 다시
+  if (tab === 'me' || tab === 'rank') setTimeout(() => void loadMe(), 1000); // 로그인·로그아웃 뒤 내 기록을 다시
   if (tab === 'sponsor') setTimeout(() => void loadSponsor(), 1000);
 });
 if (auth) void loginOnStart(auth);
@@ -116,7 +117,7 @@ function mineIn(round: number): Set<number> {
   return new Set(state?.me?.bets.filter((b) => b.round === round).map((b) => b.car) ?? []);
 }
 
-// 내 정보 탭: 열 때와 열려 있는 동안 30초마다 서버에 묻는다
+// 내 정보·랭킹 탭: 열 때와 열려 있는 동안 30초마다 서버에 묻는다 (오늘 순위·명예의 전당은 랭킹, 내 기록은 내 정보)
 const meData: { season: SeasonInfo | null; fame: FameRow[] | null; history: BetView[] | null } = { season: null, fame: null, history: null };
 let meTimer: number | undefined;
 function drawMe() {
@@ -147,6 +148,13 @@ async function loadMe() {
   if (f.ok) meData.fame = f.data as FameRow[];
   meData.history = h?.ok ? (h.data as BetView[]) : null;
   if (tab === 'me') drawMe();
+  if (tab === 'rank') drawRank();
+}
+function drawRank() {
+  renderRank(rankPanel, { season: meData.season, fame: meData.fame, myName: state?.me?.name ?? null, now: net.serverNow() }, (car) => {
+    setCam(car);
+    selectTab($('tabs'), 'board');
+  });
 }
 
 // 후원 탭: 열 때와 열려 있는 동안 30초마다, 후원한 뒤 바로 서버에 묻는다
@@ -181,10 +189,12 @@ initTabs($('tabs'), (t) => {
   bet.hidden = t !== 'bet';
   intel.hidden = t !== 'intel';
   sponsorPanel.hidden = t !== 'sponsor';
+  rankPanel.hidden = t !== 'rank';
   mePanel.hidden = t !== 'me';
   clearInterval(meTimer);
-  if (t === 'me') {
-    drawMe();
+  if (t === 'me' || t === 'rank') {
+    if (t === 'me') drawMe();
+    else drawRank();
     void loadMe();
     meTimer = window.setInterval(() => void loadMe(), 30_000);
   }

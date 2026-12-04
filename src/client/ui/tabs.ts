@@ -1,9 +1,9 @@
-// 탭: 순위 / 베팅 / 정보 / 후원 / 내 정보
-export type Tab = 'board' | 'bet' | 'intel' | 'sponsor' | 'me';
+// 탭: 경기(실시간 순위표) / 베팅 / 정보 / 후원 / 랭킹 / 내 정보
+export type Tab = 'board' | 'bet' | 'intel' | 'sponsor' | 'rank' | 'me';
+export const TAB_LABELS: [Tab, string][] = [['board', '경기'], ['bet', '베팅'], ['intel', '정보'], ['sponsor', '후원'], ['rank', '랭킹'], ['me', '내 정보']];
 
 export function initTabs(el: HTMLElement, onChange: (tab: Tab) => void): void {
-  const tabs: [Tab, string][] = [['board', '순위'], ['bet', '베팅'], ['intel', '정보'], ['sponsor', '후원'], ['me', '내 정보']];
-  el.innerHTML = tabs.map(([id, label], i) => `<button data-tab="${id}"${i ? '' : ' class="on"'}>${label}</button>`).join('');
+  el.innerHTML = TAB_LABELS.map(([id, label], i) => `<button data-tab="${id}"${i ? '' : ' class="on"'}>${label}</button>`).join('');
   el.onclick = (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (!b) return;
