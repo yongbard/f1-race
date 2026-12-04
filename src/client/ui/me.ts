@@ -29,8 +29,7 @@ export function betText(b: BetView): string {
 export function seasonLeft(now: number): string {
   const s = seasonOf(roundAt(now));
   const min = Math.floor((seasonStartMs(s + 1) - now) / 60_000);
-  const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
-  return `시즌 ${s + 1} · ${d ? `${d}일 ${h}시간` : `${h}시간 ${m}분`} 남음`;
+  return `오늘 남은 시간 ${Math.floor(min / 60)}시간 ${min % 60}분`;
 }
 
 const TROPHY = ['🏆', '🥈', '🥉'];

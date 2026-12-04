@@ -7,11 +7,11 @@ import type { Odds } from '../sim/odds';
 export const START_MONEY = 1000;
 export const HOURLY = 100;
 export const MIN_STAKE = 10;
-export const ROUND_LIMIT = 500; // 한 사람이 한 회차에 거는 합
-export const FINAL_LIMIT = 5000; // 시즌 최종전
+export const ROUND_LIMIT = 300; // 한 사람이 한 회차에 거는 합
+export const FINAL_LIMIT = 3000; // 시즌 최종전 (21:00)
 export const MAX_BETS = 20; // 한 사람이 한 회차에
-export const ROUNDS_PER_SEASON = 1008;
-export const HOURS_PER_SEASON = 168;
+export const ROUNDS_PER_SEASON = 360; // 하루
+export const HOURS_PER_SEASON = 24;
 export const SETTLE_MS = RACE_MS + DELAY_MS + 3000; // 화면이 결승선을 보여 준 뒤 정산
 export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 
@@ -20,8 +20,8 @@ const N = 22;
 
 export const seasonOf = (round: number) => Math.floor(round / ROUNDS_PER_SEASON);
 export const seasonStartMs = (season: number) => EPOCH_MS + season * HOURS_PER_SEASON * HOUR_MS;
-export const isOpener = (round: number) => round % ROUNDS_PER_SEASON === 0; // 월 00:00, 베팅 없음
-export const isFinal = (round: number) => round % ROUNDS_PER_SEASON === 990; // 일 21:00
+export const isOpener = (round: number) => round % ROUNDS_PER_SEASON === 0; // 00:00, 베팅 없음
+export const isFinal = (round: number) => round % ROUNDS_PER_SEASON === 315; // 21:00
 export const betLimit = (round: number) => (isFinal(round) ? FINAL_LIMIT : ROUND_LIMIT);
 
 export const hourAt = (ms: number) => Math.floor((ms - EPOCH_MS) / HOUR_MS);

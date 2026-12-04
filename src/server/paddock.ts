@@ -17,7 +17,7 @@ import { migrate, type Db } from './schema';
 import * as L from './ledger';
 import type { Timeline } from '../sim/race';
 
-const KEEP_ROUNDS = 1008; // 7일
+const KEEP_ROUNDS = 2520; // 7일
 const ODDS_GAP_MS = 500;
 
 export class Paddock extends DurableObject<Env> {

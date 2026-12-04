@@ -7,23 +7,25 @@ const ctx = (o: Partial<E.BetCtx> = {}): E.BetCtx => ({ now: roundStart(600) + 1
 const bet = (o: Partial<E.BetInput> = {}): E.BetInput => ({ round: 601, kind: 'win', car: 3, other: null, stake: 100, ...o });
 const rest = (front: number[]) => [...front, ...Array.from({ length: 22 }, (_, i) => i).filter((i) => !front.includes(i))];
 
-test('시즌: 회차 0 ~ 1007 이 시즌 0, 개막전과 최종전', () => {
-  expect(E.seasonOf(1007)).toBe(0);
-  expect(E.seasonOf(1008)).toBe(1);
-  expect(E.seasonStartMs(1)).toBe(Date.parse('2026-12-07T00:00:00+09:00'));
-  expect(E.isOpener(1008)).toBe(true);
-  expect(E.isOpener(1009)).toBe(false);
-  expect(E.isFinal(990)).toBe(true); // 일요일 21:00
-  expect(roundStart(990)).toBe(Date.parse('2026-12-06T21:00:00+09:00'));
-  expect(E.betLimit(990)).toBe(5000);
-  expect(E.betLimit(991)).toBe(500);
+test('시즌은 하루: 회차 0 ~ 359 가 시즌 0, 개막전과 최종전', () => {
+  expect(E.seasonOf(359)).toBe(0);
+  expect(E.seasonOf(360)).toBe(1);
+  expect(E.seasonStartMs(1)).toBe(Date.parse('2026-12-01T00:00:00+09:00'));
+  expect(E.seasonStartMs(1) - E.seasonStartMs(0)).toBe(86_400_000);
+  expect(E.isOpener(360)).toBe(true);
+  expect(E.isOpener(361)).toBe(false);
+  expect(E.isFinal(315)).toBe(true); // 21:00
+  expect(roundStart(315)).toBe(Date.parse('2026-11-30T21:00:00+09:00'));
+  expect(E.betLimit(315)).toBe(3000);
+  expect(E.betLimit(316)).toBe(300);
 });
 
 test('매시간 지급 수: 시즌 첫 시간은 뺀다', () => {
   expect(E.hourAt(EPOCH_MS + 5 * 3600_000 + 1)).toBe(5);
   expect(E.hourStartMs(5)).toBe(EPOCH_MS + 5 * 3600_000);
   expect(E.grantCount(5, 8)).toBe(3);
-  expect(E.grantCount(166, 170)).toBe(3); // 167, 169, 170
+  expect(E.grantCount(22, 26)).toBe(3); // 23, 25, 26 (24시 = 새 시즌 첫 시간)
+  expect(E.grantCount(0, 24)).toBe(23);
   expect(E.grantCount(8, 8)).toBe(0);
 });
 
@@ -33,7 +35,7 @@ test('베팅 시각 규칙', () => {
   expect(E.checkBet(bet({ round: 600 }), ctx())).toBe('closed'); // 지금 회차
   expect(E.checkBet(bet({ round: 602 }), ctx())).toBe('closed'); // 다다음 회차
   expect(E.checkBet(bet(), ctx({ odds: null }))).toBe('busy');
-  expect(E.checkBet(bet({ round: 1008 }), ctx({ now: roundStart(1007) + 1000 }))).toBe('opener');
+  expect(E.checkBet(bet({ round: 360 }), ctx({ now: roundStart(359) + 1000 }))).toBe('opener');
 });
 
 test('베팅 금액 규칙', () => {
@@ -43,11 +45,12 @@ test('베팅 금액 규칙', () => {
   expect(E.checkBet(bet({ kind: 'h2h', other: 3 }), ctx())).toBe('bad');
   expect(E.checkBet(bet({ kind: 'h2h', other: null }), ctx())).toBe('bad');
   expect(E.checkBet(bet({ kind: 'win', other: 4 }), ctx())).toBe('bad');
-  expect(E.checkBet(bet({ stake: 200 }), ctx({ roundStake: 400 }))).toBe('limit');
+  expect(E.checkBet(bet({ stake: 200 }), ctx({ roundStake: 200 }))).toBe('limit'); // 한도 300
+  expect(E.checkBet(bet({ stake: 100 }), ctx({ roundStake: 200 }))).toBeNull();
   expect(E.checkBet(bet(), ctx({ roundCount: 20 }))).toBe('count');
   expect(E.checkBet(bet(), ctx({ money: 99 }))).toBe('money');
-  expect(E.checkBet(bet({ round: 990, stake: 2000 }), ctx({ now: roundStart(989) + 1000, money: 9000 }))).toBeNull(); // 최종전 한도 5000
-  expect(E.checkBet(bet({ round: 991, stake: 2000 }), ctx({ now: roundStart(990) + 1000, money: 9000 }))).toBe('limit');
+  expect(E.checkBet(bet({ round: 315, stake: 2000 }), ctx({ now: roundStart(314) + 1000, money: 9000 }))).toBeNull(); // 최종전 한도 3000
+  expect(E.checkBet(bet({ round: 316, stake: 2000 }), ctx({ now: roundStart(315) + 1000, money: 9000 }))).toBe('limit');
 });
 
 test('배당 고르기', () => {

@@ -10,10 +10,9 @@ test('베팅 글', () => {
   expect(betText(b('top3', 3))).toBe(`${DRIVERS[3].code} 3위 안`);
 });
 
-test('시즌 남은 시간', () => {
-  expect(seasonLeft(Date.parse('2026-12-03T20:00:00+09:00'))).toBe('시즌 1 · 3일 4시간 남음');
-  expect(seasonLeft(Date.parse('2026-12-06T18:48:00+09:00'))).toBe('시즌 1 · 5시간 12분 남음');
-  expect(seasonLeft(Date.parse('2026-12-07T00:00:00+09:00'))).toBe('시즌 2 · 7일 0시간 남음');
+test('시즌(오늘) 남은 시간', () => {
+  expect(seasonLeft(Date.parse('2026-12-03T20:48:00+09:00'))).toBe('오늘 남은 시간 3시간 12분');
+  expect(seasonLeft(Date.parse('2026-12-07T00:00:00+09:00'))).toBe('오늘 남은 시간 24시간 0분');
 });
 
 test('얻은 칭호를 목록으로 그리고 단 것을 표시한다', () => {

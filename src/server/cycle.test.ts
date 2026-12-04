@@ -38,25 +38,25 @@ test('경기 7분 15초 뒤 정산', () => {
   expect(nextAction(T + SETTLE_MS, w).action).toEqual({ kind: 'settle', round: 600 });
 });
 test('정시마다 지급', () => {
-  const now = T + 9000; // T 는 회차 600 = 정확히 100시간째
-  expect(nextAction(now, W(S({ 600: 'settled', 601: 'ready' }), { grantedHour: 99 })).action).toEqual({ kind: 'grant', hour: 100 });
+  const now = T + 9000; // T 는 회차 600 = 정확히 40시간째 (1시간 15회차)
+  expect(nextAction(now, W(S({ 600: 'settled', 601: 'ready' }), { grantedHour: 39 })).action).toEqual({ kind: 'grant', hour: 40 });
 });
 test('쉴 때는 다음 회차 출발과 다음 정시 중 이른 때 깨어난다', () => {
-  const w = W(S({ 605: 'settled', 606: 'ready' }), { grantedHour: 100 });
-  expect(nextAction(roundStart(605) + 9000, w)).toEqual({ action: null, wakeAt: roundStart(606) }); // 606 출발이 101시 정시와 같다
-  const w2 = W(S({ 601: 'settled', 602: 'ready' }), { grantedHour: 100 });
+  const w = W(S({ 614: 'settled', 615: 'ready' }), { grantedHour: 40 });
+  expect(nextAction(roundStart(614) + 9000, w)).toEqual({ action: null, wakeAt: roundStart(615) }); // 615 출발이 41시 정시와 같다
+  const w2 = W(S({ 601: 'settled', 602: 'ready' }), { grantedHour: 40 });
   expect(nextAction(roundStart(601) + 9000, w2).wakeAt).toBe(roundStart(602));
 });
 test('시즌을 넘겨 늦게 깨어나면 지급·마감·지급 순서', () => {
-  const now = roundStart(1008 + 18) + 5000; // 시즌 1, 171시간째
-  const st = S({ 1026: 'settled', 1027: 'ready' });
-  expect(nextAction(now, W(st, { grantedHour: 164, closedSeason: -1 })).action).toEqual({ kind: 'grant', hour: 167 });
-  expect(nextAction(now, W(st, { grantedHour: 167, closedSeason: -1 })).action).toEqual({ kind: 'close', season: 0 });
-  expect(nextAction(now, W(st, { grantedHour: 167, closedSeason: 0 })).action).toEqual({ kind: 'grant', hour: 171 });
-  expect(nextAction(now, W(st, { grantedHour: 171, closedSeason: 0 })).action).toBeNull();
+  const now = roundStart(360 + 45) + 5000; // 시즌 1, 27시간째
+  const st = S({ 405: 'settled', 406: 'ready' });
+  expect(nextAction(now, W(st, { grantedHour: 20, closedSeason: -1 })).action).toEqual({ kind: 'grant', hour: 23 });
+  expect(nextAction(now, W(st, { grantedHour: 23, closedSeason: -1 })).action).toEqual({ kind: 'close', season: 0 });
+  expect(nextAction(now, W(st, { grantedHour: 23, closedSeason: 0 })).action).toEqual({ kind: 'grant', hour: 27 });
+  expect(nextAction(now, W(st, { grantedHour: 27, closedSeason: 0 })).action).toBeNull();
 });
 test('마감보다 지난 시즌 마지막 회차 정산이 먼저', () => {
-  const now = roundStart(1008) + 60_000;
-  const w = W(S({ 1007: 'raced', 1008: 'raced' }), { grantedHour: 168, closedSeason: -1 });
-  expect(nextAction(now, w).action).toEqual({ kind: 'settle', round: 1007 });
+  const now = roundStart(360) + 60_000;
+  const w = W(S({ 359: 'raced', 360: 'raced' }), { grantedHour: 24, closedSeason: -1 });
+  expect(nextAction(now, w).action).toEqual({ kind: 'settle', round: 359 });
 });
