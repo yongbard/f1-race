@@ -376,3 +376,19 @@ test('sponsorInfo: 받는 시간·마감·팀별 합과 배수·위 3명, 오늘
   expect(late.hour).toBe(H - 1); // 마감 뒤에는 지금 진행 중인 시간을 보여 준다
   expect(late.deadline).toBeNull();
 });
+
+// ---- 마지막 검토 ----
+test('자정 직후 하루 마감 전에는 후원을 받지 않는다 (초기화될 어제 돈으로 공짜 후원 막기)', () => {
+  const after = roundStart(720) + 500; // 시즌 2 시작, 시즌 1 마감 알람 전
+  expect(L.sponsor(db, 'u1', 3, 500, after)).toBe('closed');
+  expect(money('u1')).toBe(1000);
+  L.closeSeason(db, 1);
+  expect(L.sponsor(db, 'u1', 3, 500, after)).toBeNull();
+});
+
+test('오늘 내 후원에는 어제 23시에 낸 오늘 00시 후원도 보인다', () => {
+  L.sponsor(db, 'u1', 3, 100, roundStart(47 * 15) + 1000); // 하루 1의 23시 → 00시(48) 후원
+  L.closeSeason(db, 1);
+  const mine = L.sponsorInfo(db, 'u1', roundStart(48 * 15) + 1000).mine;
+  expect(mine).toEqual([{ hour: 48, team: 3, amount: 100, odds: SPONSOR_ODDS[3], payout: null }]);
+});

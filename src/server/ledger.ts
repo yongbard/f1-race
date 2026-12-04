@@ -161,6 +161,8 @@ export function sponsor(db: Db, uid: string, team: number, amount: number, now: 
   if (amount > p.money) return 'money';
   const hour = sponsorTarget(now);
   if (hour === null) return 'closed';
+  // 자정 직후 하루 마감 알람 전에는 어제 돈이 남아 있다: 곧 1000 으로 초기화될 돈으로 공짜 후원을 하지 않게
+  if (meta(db).get('closed_season')! < seasonOf(roundAt(now)) - 1) return 'closed';
   db.exec('INSERT INTO sponsors(hour, uid, team, amount, odds, at) VALUES (?, ?, ?, ?, ?, ?)', hour, uid, team, amount, SPONSOR_ODDS[team], now);
   db.exec('UPDATE players SET money = money - ? WHERE uid = ?', amount, uid);
   return null;
@@ -269,7 +271,8 @@ export function sponsorInfo(db: Db, uid: string | null, now: number): SponsorInf
   });
   const mine = uid
     ? db.exec<{ hour: number; team: number; amount: number; odds: number; payout: number | null }>(
-      'SELECT hour, team, amount, odds, payout FROM sponsors WHERE uid = ? AND at >= ? ORDER BY id', uid, seasonStartMs(seasonOf(roundAt(now)))).toArray()
+      // 오늘 시간들의 후원 (어제 23시에 낸 오늘 00시 후원 포함). (uid, hour) 색인 범위만 읽는다
+      'SELECT hour, team, amount, odds, payout FROM sponsors WHERE uid = ? AND hour >= ? ORDER BY id', uid, seasonOf(roundAt(now)) * 24).toArray()
     : [];
   const prev = hourTable(db, cur - 1);
   const winners = hourWinners(prev.pts, prev.wins);
