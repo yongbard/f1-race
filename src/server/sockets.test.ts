@@ -1,4 +1,4 @@
-import { pickEvict, betGate } from './sockets';
+import { pickEvict, betGate, secretForIntel } from './sockets';
 
 test('넘지 않으면 아무도 안 닫는다', () => expect(pickEvict([{ guest: true, at: 1 }], 1)).toBeNull());
 test('가장 오래된 비회원을 닫는다', () =>
@@ -25,5 +25,17 @@ test('다음 회차가 아닌 베팅은 회차를 읽지도 않는다', () => {
   expect(asked).toEqual([]);
   expect(lookupOdds(601, now, row)).toBe(odds);
   expect(lookupOdds(601, now, () => ({ status: 'prepped' as const, odds: null }))).toBeNull();
+  expect(asked).toEqual([601]);
+});
+
+test('다른 회차의 숨은 값은 읽지도 않는다', () => {
+  const secret = { condition: [], changeChance: 0.1, plan: [] };
+  const asked: number[] = [];
+  const read = (n: number) => (asked.push(n), secret);
+  const now = roundStart(600) + 1000;
+  expect(secretForIntel(600, now, read)).toBeNull();
+  expect(secretForIntel(602, now, read)).toBeNull();
+  expect(asked).toEqual([]);
+  expect(secretForIntel(601, now, read)).toBe(secret);
   expect(asked).toEqual([601]);
 });

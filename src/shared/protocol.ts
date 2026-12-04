@@ -8,7 +8,7 @@ import type { BetError, BetInput, BetKind } from './economy';
 export const DELAY_MS = 12000; // 화면은 서버 시각보다 이만큼 늦게 그린다 (동기화 간격 + 구간 하나 + 왕복 여유)
 export const SYNC_MS = 3000; // 동기화 간격 (웹소켓 메시지 20개 = 요청 1번)
 
-export type InfoWhat = 'season' | 'fame' | 'history';
+export type InfoWhat = 'season' | 'fame' | 'history' | 'sponsor';
 
 export type ClientMsg =
   | {
@@ -18,7 +18,11 @@ export type ClientMsg =
     }
   | { t: 'auth'; id: number; token: string } // token '' 이면 로그아웃(비회원으로)
   | { t: 'bet'; id: number; bet: BetInput }
-  | { t: 'info'; id: number; what: InfoWhat };
+  | { t: 'info'; id: number; what: InfoWhat }
+  | { t: 'sponsor'; id: number; team: number; amount: number }
+  | { t: 'intel'; id: number; round: number; what: IntelWhat } // 답 data 는 IntelData (이미 샀으면 무료로 다시)
+  | { t: 'shop'; id: number; item: string }
+  | { t: 'wear'; id: number; look: Look };
 
 /** 답을 기다리는 메시지 (화면은 id 를 빼고 보낸다) */
 export type Request = Exclude<ClientMsg, { t: 'sync' }>;
@@ -33,7 +37,7 @@ export interface RoundView {
 }
 
 export type StateMsg = { t: 'state'; now: number; cur: RoundView; next: RoundView | null; me: Me | null };
-export type Reply = { t: 'reply'; id: number; ok: boolean; code?: BetError | 'bad'; data?: unknown };
+export type Reply = { t: 'reply'; id: number; ok: boolean; code?: BetError | SpendError; data?: unknown };
 export type ServerMsg = StateMsg | Reply;
 
 // 화면에 보내는 돈·베팅 모양 (서버 ledger.ts 가 만든다)

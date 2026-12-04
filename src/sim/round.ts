@@ -60,6 +60,9 @@ export function sampleSecret(weather: Weather, rng: Rng): RoundSecret {
   return { condition, changeChance, plan };
 }
 
+/** 회차의 후원 효과. 3단계 전에 준비한 회차(boost 없음)는 0 */
+export const boostOfPub = (pub: RoundPublic): number[] => pub.boost ?? new Array(TEAMS.length).fill(0);
+
 export function makeRound(round: number, pubSeed: number, secretSeed: number, boost: number[]): { pub: RoundPublic; secret: RoundSecret } {
   const rng = makeRng(pubSeed);
   const w = rng.next();

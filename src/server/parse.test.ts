@@ -29,3 +29,18 @@ test('너무 길거나 JSON 이 아니면 null', () => {
   expect(parse('{')).toBeNull();
   expect(parse(new ArrayBuffer(4))).toBeNull();
 });
+
+test('새 메시지 모양', () => {
+  expect(parse(j({ t: 'sponsor', id: 1, team: 3, amount: 100 }))).toEqual({ t: 'sponsor', id: 1, team: 3, amount: 100 });
+  expect(parse(j({ t: 'sponsor', id: 1, team: '3', amount: 100 }))).toBeNull();
+  expect(parse(j({ t: 'intel', id: 1, round: 5, what: 'form' }))).toEqual({ t: 'intel', id: 1, round: 5, what: 'form' });
+  expect(parse(j({ t: 'intel', id: 1, round: 5, what: 'odds' }))).toBeNull();
+  expect(parse(j({ t: 'shop', id: 1, item: 'color:2' }))).toEqual({ t: 'shop', id: 1, item: 'color:2' });
+  expect(parse(j({ t: 'shop', id: 1, item: 7 }))).toBeNull();
+  expect(parse(j({ t: 'wear', id: 1, look: { title: null, color: 2, flag: null, x: 1 } })))
+    .toEqual({ t: 'wear', id: 1, look: { title: null, color: 2, flag: null } });
+  expect(parse(j({ t: 'wear', id: 1, look: { title: 5, color: null, flag: null } }))).toBeNull();
+  expect(parse(j({ t: 'wear', id: 1, look: { title: null, color: 1.5, flag: null } }))).toBeNull();
+  expect(parse(j({ t: 'wear', id: 1 }))).toBeNull();
+  expect(parse(j({ t: 'info', id: 1, what: 'sponsor' }))).toEqual({ t: 'info', id: 1, what: 'sponsor' });
+});

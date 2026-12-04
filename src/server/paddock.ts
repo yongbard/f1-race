@@ -5,19 +5,18 @@ import { nextAction, type Action, type Status } from './cycle';
 import { buildState, type RoundRow } from './view';
 import { roundAt } from '../sim/schedule';
 import { randomSeed } from '../sim/rng';
-import { makeRound, type RoundPublic, type RoundSecret } from '../sim/round';
+import { makeRound, boostOfPub, type RoundPublic, type RoundSecret } from '../sim/round';
 import { runRace } from '../sim/race';
 import { newAcc, oddsChunk, finalizeOdds, ODDS_CHUNK, ODDS_RUNS, type OddsAcc } from '../sim/odds';
 import type { Me, Reply } from '../shared/protocol';
 import { seasonOf } from '../shared/economy';
 import { parse } from './parse';
 import { checkToken } from './auth';
-import { pickEvict, betGate, oddsForBet, MAX_SOCKETS, FULL_CODE, type Att } from './sockets';
+import { pickEvict, betGate, oddsForBet, secretForIntel, MAX_SOCKETS, FULL_CODE, type Att } from './sockets';
 import { migrate, type Db } from './schema';
 import * as L from './ledger';
 import type { Timeline } from '../sim/race';
 
-const BOOST = new Array(11).fill(0); // 팀 후원은 3단계
 const KEEP_ROUNDS = 1008; // 7일
 const ODDS_GAP_MS = 500;
 
@@ -60,7 +59,8 @@ export class Paddock extends DurableObject<Env> {
     }
     if (a.kind === 'prep') {
       const pubSeed = randomSeed();
-      const { pub, secret } = makeRound(a.round, pubSeed, randomSeed(), BOOST);
+      // 후원 효과는 이 순간까지 쌓인 후원금으로 정하고 이 회차 동안 바꾸지 않는다 (설계 5.9)
+      const { pub, secret } = makeRound(a.round, pubSeed, randomSeed(), L.teamBoost(this.db, seasonOf(a.round)));
       this.sql.exec('INSERT OR REPLACE INTO rounds(round, status, pub, secret, pub_seed, odds_acc) VALUES (?, ?, ?, ?, ?, ?)',
         a.round, 'prepped', JSON.stringify(pub), JSON.stringify(secret), pubSeed, JSON.stringify(newAcc()));
       this.sql.exec('DELETE FROM rounds WHERE round < ?', roundAt(now) - KEEP_ROUNDS);
@@ -69,7 +69,7 @@ export class Paddock extends DurableObject<Env> {
       const r = this.sql.exec<{ pub: string; pub_seed: number; odds_acc: string }>(
         'SELECT pub, pub_seed, odds_acc FROM rounds WHERE round = ?', a.round).one();
       const pub: RoundPublic = JSON.parse(r.pub);
-      const acc = oddsChunk(pub, BOOST, JSON.parse(r.odds_acc) as OddsAcc, ODDS_CHUNK, (r.pub_seed ^ 0x9e3779b9) >>> 0);
+      const acc = oddsChunk(pub, boostOfPub(pub), JSON.parse(r.odds_acc) as OddsAcc, ODDS_CHUNK, (r.pub_seed ^ 0x9e3779b9) >>> 0);
       if (acc.runs >= ODDS_RUNS)
         this.sql.exec('UPDATE rounds SET odds_acc = ?, odds = ?, status = ? WHERE round = ?',
           JSON.stringify(acc), JSON.stringify(finalizeOdds(acc)), 'ready', a.round);
@@ -77,7 +77,8 @@ export class Paddock extends DurableObject<Env> {
     } else {
       const r = this.sql.exec<{ pub: string; secret: string }>('SELECT pub, secret FROM rounds WHERE round = ?', a.round).one();
       const raceSeed = randomSeed(); // 베팅이 닫히는 이 순간에 만든다
-      const tl = runRace(JSON.parse(r.pub) as RoundPublic, JSON.parse(r.secret) as RoundSecret, raceSeed, BOOST);
+      const pub = JSON.parse(r.pub) as RoundPublic;
+      const tl = runRace(pub, JSON.parse(r.secret) as RoundSecret, raceSeed, boostOfPub(pub));
       this.sql.exec('UPDATE rounds SET status = ?, race_seed = ?, timeline = ? WHERE round = ?',
         'raced', raceSeed, JSON.stringify(tl), a.round);
     }
@@ -153,6 +154,26 @@ export class Paddock extends DurableObject<Env> {
       this.meCache.delete(a.uid!);
       return reply(err ? { ok: false, code: err } : { ok: true });
     }
+    if (msg.t !== 'info') {
+      // 돈이 움직이는 일: 로그인·만료를 보고 한 트랜잭션으로
+      const gate = betGate(a, now);
+      if (gate) return reply({ ok: false, code: gate });
+      const uid = a.uid!;
+      const res = this.ctx.storage.transactionSync(() => {
+        if (msg.t === 'sponsor') return { err: L.sponsor(this.db, uid, msg.team, msg.amount, now) };
+        if (msg.t === 'shop') return { err: L.buyItem(this.db, uid, msg.item) };
+        if (msg.t === 'wear') return { err: L.wear(this.db, uid, msg.look) };
+        const secret = secretForIntel(msg.round, now, (n) => {
+          const r = this.sql.exec<{ secret: string }>('SELECT secret FROM rounds WHERE round = ?', n).toArray()[0];
+          return r ? (JSON.parse(r.secret) as RoundSecret) : null;
+        });
+        const b = L.buyIntel(this.db, uid, msg.round, msg.what, now, secret);
+        return 'err' in b ? b : { err: null, data: b.data };
+      });
+      this.meCache.delete(uid);
+      return reply(res.err ? { ok: false, code: res.err } : { ok: true, data: 'data' in res ? res.data : undefined });
+    }
+    if (msg.what === 'sponsor') return reply({ ok: true, data: L.sponsorInfo(this.db, seasonOf(roundAt(now)), a.uid) });
     if (msg.what === 'history') {
       if (!a.uid) return reply({ ok: false, code: 'login' });
       return reply({ ok: true, data: L.history(this.db, a.uid) });

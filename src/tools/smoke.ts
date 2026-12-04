@@ -1,6 +1,6 @@
 // 서버 확인: sync 두 번(6초 간격)으로 이어 받기를 보고, 토큰을 주면 로그인 → 다음 회차에 100 걸기 → 내 돈·베팅 → 시즌 순위까지 본다.
 // npm run smoke [-- 주소 [토큰]]   로컬 dev 서버는 토큰 dev:{아이디} (.dev.vars 의 DEV_AUTH=1)
-import type { ServerMsg, StateMsg, Reply, SeasonInfo } from '../shared/protocol';
+import type { ServerMsg, StateMsg, Reply, SeasonInfo, SponsorInfo, IntelData } from '../shared/protocol';
 import { DRIVERS } from '../sim/grid';
 
 const url = process.argv[2] ?? 'ws://127.0.0.1:8787/ws';
@@ -57,6 +57,23 @@ ws.addEventListener('open', async () => {
     check(!!(info.data as SeasonInfo).players.some((p) => p.name === after.me!.name), '시즌 순위에 내 이름');
     const bad = await ask({ t: 'bet', bet: { round: after.cur.round, kind: 'win', car: fav, other: null, stake: 100 } });
     check(!bad.ok && bad.code === 'closed', `지금 회차 베팅은 거절 (${bad.code})`);
+    // 3단계: 후원, 정보 (같은 정보는 두 번 돈을 빼지 않음), 꾸미기
+    const m0 = (await sync(-1)).me!.money;
+    const sp = await ask({ t: 'sponsor', team: 3, amount: 50 });
+    check(sp.ok && (await sync(-1)).me!.money === m0 - 50, `후원 50 → 돈 줄어듦 ${sp.code ?? ''}`);
+    const si = await ask({ t: 'info', what: 'sponsor' });
+    check(!!(si.data as SponsorInfo).mine.some((x) => x.team === 3 && x.amount >= 50), '후원 정보에 내 후원');
+    const m1 = (await sync(-1)).me!.money;
+    const f1 = await ask({ t: 'intel', round: next.round, what: 'form' });
+    const m2 = (await sync(-1)).me!.money;
+    const f2 = await ask({ t: 'intel', round: next.round, what: 'form' });
+    const m3 = (await sync(-1)).me!.money;
+    check(f1.ok && (f1.data as IntelData & { what: 'form' }).condition.length === 22, `컨디션 정보 22명 (${m1} → ${m2}) ${f1.code ?? ''}`);
+    check(f2.ok && m3 === m2, '같은 정보를 다시 받아도 돈 그대로');
+    const now = await ask({ t: 'intel', round: after.cur.round, what: 'form' });
+    check(!now.ok && now.code === 'closed', `지금 회차 정보는 거절 (${now.code})`);
+    const wr = await ask({ t: 'wear', look: { title: 'rank1', color: null, flag: null } });
+    check(!wr.ok && wr.code === 'bad', `없는 칭호는 거절 (${wr.code})`);
   }
   ws.close();
 });

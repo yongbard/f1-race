@@ -1,4 +1,4 @@
-import { makeRound } from './round';
+import { makeRound, boostOfPub } from './round';
 import { TEAMS, DRIVERS } from './grid';
 
 const zero = Array(11).fill(0);
@@ -52,4 +52,12 @@ test('그리드 데이터: 11팀 22명, 팀마다 둘', () => {
 test('준비한 회차는 받은 후원 효과를 공개 정보로 갖는다', () => {
   const boost = [0.005, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   expect(makeRound(5, 1, 2, boost).pub.boost).toEqual(boost);
+});
+
+test('boost 없는 옛 회차는 0', () => {
+  const { pub } = makeRound(5, 1, 2, zero);
+  const old = { ...pub } as Partial<typeof pub>;
+  delete old.boost;
+  expect(boostOfPub(old as typeof pub)).toEqual(Array(11).fill(0));
+  expect(boostOfPub(makeRound(5, 1, 2, [0.003, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).pub)[0]).toBe(0.003);
 });

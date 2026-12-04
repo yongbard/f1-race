@@ -1,6 +1,7 @@
 // 웹소켓 사용자 정보와 동시 접속 상한. 무료 요청 한도(하루 100,000) 때문에 소켓 수를 묶는다.
 import type { BetError } from '../shared/economy';
 import type { Odds } from '../sim/odds';
+import type { RoundSecret } from '../sim/round';
 import { roundAt } from '../sim/schedule';
 
 export const MAX_SOCKETS = 30;
@@ -23,6 +24,11 @@ export function pickEvict(list: { guest: boolean; at: number }[], max: number): 
 export function betGate(a: Att, now: number): Extract<BetError, 'login' | 'auth'> | null {
   if (!a.uid) return 'login';
   return a.exp <= now ? 'auth' : null;
+}
+
+/** 정보를 살 회차의 숨은 값. 다음 회차가 아니면 읽지도 않는다 */
+export function secretForIntel(round: number, now: number, read: (n: number) => RoundSecret | null): RoundSecret | null {
+  return round === roundAt(now) + 1 ? read(round) : null;
 }
 
 /** 베팅할 회차의 배당. 다음 회차가 아니면 회차를 읽지도 않는다 (조작한 회차 번호로 지난 경기를 메모리에 쌓지 않게) */
