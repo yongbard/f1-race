@@ -1,6 +1,6 @@
 import { nextAction, type Status, type World } from './cycle';
 import { roundStart } from '../sim/schedule';
-import { SETTLE_MS } from '../shared/economy';
+import { SETTLE_MS, setSeasonShift } from '../shared/economy';
 
 const T = roundStart(600);
 const S = (o: Record<number, Status>) => new Map(Object.entries(o).map(([k, v]) => [Number(k), v]));
@@ -75,4 +75,16 @@ test('자정에는 하루 마감이 1시간 정산보다 먼저 (정산 돈이 �
   const w = W(S({ 360: 'settled', 361: 'ready' }), { grantedHour: 24, closedSeason: -1, paidHour: 22 });
   expect(nextAction(now, w).action).toEqual({ kind: 'close', season: 0 });
   expect(nextAction(now, { ...w, closedSeason: 0 }).action).toEqual({ kind: 'payhour', hour: 23 });
+});
+
+test('시즌이 15시에 시작하면 마감·지급 경계도 15시', () => {
+  setSeasonShift(15 * 15);
+  try {
+    const now = roundStart(225 + 360 + 45) + 5000; // 시즌 1 의 3시간째 (다음 날 18시)
+    const st = S({ 630: 'settled', 631: 'ready' });
+    expect(nextAction(now, W(st, { grantedHour: 30, closedSeason: -1 })).action).toEqual({ kind: 'grant', hour: 38 }); // 시즌 0 마지막 시간 = 다음 날 14시
+    expect(nextAction(now, W(st, { grantedHour: 38, closedSeason: -1 })).action).toEqual({ kind: 'close', season: 0 });
+  } finally {
+    setSeasonShift(0);
+  }
 });

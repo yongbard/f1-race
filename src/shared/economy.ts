@@ -18,10 +18,24 @@ export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 const HOUR_MS = 3600_000;
 const N = 22;
 
-export const seasonOf = (round: number) => Math.floor(round / ROUNDS_PER_SEASON);
-export const seasonStartMs = (season: number) => EPOCH_MS + season * HOURS_PER_SEASON * HOUR_MS;
-export const isOpener = (round: number) => round % ROUNDS_PER_SEASON === 0; // 00:00, 베팅 없음
-export const isFinal = (round: number) => round % ROUNDS_PER_SEASON === ROUNDS_PER_SEASON - 1; // 23:56, 자정 전에 정산된다
+// 시즌 시작이 00시에서 몇 회차 밀렸나 (정시 단위, 0 ~ 345). 관리자가 시즌을 초기화하면 그 시각의 정시로 옮긴다.
+// 서버는 meta 의 season_shift 를, 화면은 상태 메시지의 shift 를 받아 여기에 넣는다.
+const ROUNDS_PER_HOUR = ROUNDS_PER_SEASON / HOURS_PER_SEASON;
+const mod = (a: number, n: number) => ((a % n) + n) % n;
+let shift = 0;
+export function setSeasonShift(rounds: number): void {
+  shift = mod(Math.floor(rounds / ROUNDS_PER_HOUR) * ROUNDS_PER_HOUR, ROUNDS_PER_SEASON);
+}
+export const seasonShift = () => shift;
+/** 그 시각에 시즌을 새로 시작할 때의 shift (그 시각의 정시부터) */
+export const shiftAt = (ms: number) => mod(hourAt(ms), HOURS_PER_SEASON) * ROUNDS_PER_HOUR;
+
+export const seasonOf = (round: number) => Math.floor((round - shift) / ROUNDS_PER_SEASON);
+export const seasonStartMs = (season: number) => roundStart(season * ROUNDS_PER_SEASON + shift);
+export const isOpener = (round: number) => mod(round - shift, ROUNDS_PER_SEASON) === 0; // 시즌 첫 경기, 베팅 없음
+export const isFinal = (round: number) => mod(round - shift, ROUNDS_PER_SEASON) === ROUNDS_PER_SEASON - 1; // 시즌 마지막 경기, 시즌 끝 전에 정산된다
+/** 시즌 첫 시간인가 (그 시간의 지급은 초기화 1000 이 대신한다) */
+export const isSeasonFirstHour = (hour: number) => mod(hour * ROUNDS_PER_HOUR - shift, ROUNDS_PER_SEASON) === 0;
 export const betLimit = (round: number) => (isFinal(round) ? FINAL_LIMIT : ROUND_LIMIT);
 
 export const hourAt = (ms: number) => Math.floor((ms - EPOCH_MS) / HOUR_MS);
@@ -30,7 +44,7 @@ export const hourStartMs = (hour: number) => EPOCH_MS + hour * HOUR_MS;
 /** (fromHour, toHour] 의 지급 횟수. 시즌 첫 시간은 초기화 1000 이 대신한다. */
 export function grantCount(fromHour: number, toHour: number): number {
   let n = 0;
-  for (let h = fromHour + 1; h <= toHour; h++) if (h % HOURS_PER_SEASON !== 0) n++;
+  for (let h = fromHour + 1; h <= toHour; h++) if (!isSeasonFirstHour(h)) n++;
   return n;
 }
 

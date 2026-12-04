@@ -5,6 +5,7 @@ import { sliceTimeline } from '../sim/slice';
 import type { RoundPublic } from '../sim/round';
 import type { Odds } from '../sim/odds';
 import type { Me, RoundView, StateMsg, SyncMsg } from '../shared/protocol';
+import { seasonShift } from '../shared/economy';
 import type { Status } from './cycle';
 
 export interface RoundRow {
@@ -33,5 +34,5 @@ export function buildState(now: number, rows: (n: number) => RoundRow | null, ms
   const c = view(cur, curRow, msg.known);
   if (curRow?.timeline) c.race = sliceTimeline(curRow.timeline, from, upTo);
   const nextRow = rows(cur + 1);
-  return { t: 'state', now, cur: c, next: nextRow ? view(cur + 1, nextRow, msg.known) : null, me, notice };
+  return { t: 'state', now, cur: c, next: nextRow ? view(cur + 1, nextRow, msg.known) : null, me, notice, shift: seasonShift() };
 }

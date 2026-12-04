@@ -1,6 +1,6 @@
 // 서버가 다음에 할 일 하나를 정한다. 위에서부터 처음 맞는 규칙.
 import { roundAt, roundStart } from '../sim/schedule';
-import { HOURS_PER_SEASON, SETTLE_MS, hourAt, hourStartMs, seasonOf } from '../shared/economy';
+import { SETTLE_MS, hourAt, hourStartMs, seasonOf, seasonStartMs } from '../shared/economy';
 import { ROUNDS_PER_HOUR } from '../shared/spend';
 
 export type Status = 'prepped' | 'ready' | 'raced' | 'settled';
@@ -34,7 +34,7 @@ export function nextAction(now: number, w: World): { action: Action | null; wake
   const due = rows.find(([n, s]) => s === 'raced' && now >= roundStart(n) + SETTLE_MS);
   if (due) return go({ kind: 'settle', round: due[0] });
   // 4) 매시간 지급: 닫히지 않은 가장 오래된 시즌의 마지막 시간까지
-  const target = Math.min(hourAt(now), (w.closedSeason + 2) * HOURS_PER_SEASON - 1);
+  const target = Math.min(hourAt(now), hourAt(seasonStartMs(w.closedSeason + 2)) - 1);
   if (w.grantedHour < target) return go({ kind: 'grant', hour: target });
   // 5) 시즌 마감
   if (w.closedSeason < seasonOf(cur) - 1) return go({ kind: 'close', season: w.closedSeason + 1 });

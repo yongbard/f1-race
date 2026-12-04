@@ -1,6 +1,6 @@
 // 관리자 동작. 모두 동기 함수라 패독은 transactionSync 안에서 부른다. 바꾸는 동작은 admin_log 에 한 줄씩 남긴다.
 // 관리자인지는 패독이 sockets.ts 의 isAdmin 으로 먼저 본다.
-import { resetGame, type Db } from './schema';
+import { resetGame, startSeasonNow, type Db } from './schema';
 import type { AdminLogRow, AdminUser } from '../shared/protocol';
 
 export const NAME_MAX = 12;
@@ -72,10 +72,11 @@ export function setNotice(db: Db, text: string | null, now: number): 'bad' | nul
   return null;
 }
 
-/** 전체 리셋: 확인 문구 '리셋' 을 그대로 쳐야 한다 */
+/** 전체 리셋: 확인 문구 '리셋' 을 그대로 쳐야 한다. 그 시각의 정시부터 24시간이 새 시즌 */
 export function reset(db: Db, confirm: string, now: number): 'bad' | null {
   if (confirm !== '리셋') return 'bad';
   resetGame(db, now);
+  startSeasonNow(db, now);
   write(db, now, 'reset', null, null, null);
   return null;
 }

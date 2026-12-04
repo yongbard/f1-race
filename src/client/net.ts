@@ -1,5 +1,6 @@
 // 웹소켓 연결: 3초마다 sync, 받은 조각을 이어 붙여 넘겨준다. 끊기면 1초부터 두 배씩(최대 30초) 다시 붙는다.
 // 열리면 토큰으로 auth 를 먼저 보낸다. 베팅·조회는 request 로 보내고 답(reply)을 기다린다.
+import { setSeasonShift } from '../shared/economy';
 import { SYNC_MS, type ClientMsg, type Me, type Reply, type Request, type RoundView, type ServerMsg, type StateMsg } from '../shared/protocol';
 import { mergeSlice, type TimelineSlice } from '../sim/slice';
 import { updateOffset } from './clock';
@@ -181,6 +182,7 @@ export class Net {
 
   private receive(m: StateMsg): void {
     this.backoff = 1000;
+    setSeasonShift(m.shift ?? 0); // 시즌 시작 정시 (관리자 리셋으로 바뀐다)
     this.offset = updateOffset(this.offset, m.now, this.sentAt, Date.now());
     if (m.cur.round !== this.round) {
       this.round = m.cur.round;

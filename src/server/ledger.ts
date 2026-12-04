@@ -274,7 +274,7 @@ export function sponsorInfo(db: Db, uid: string | null, now: number): SponsorInf
   const mine = uid
     ? db.exec<{ hour: number; team: number; amount: number; odds: number; payout: number | null }>(
       // 오늘 시간들의 후원 (어제 23시에 낸 오늘 00시 후원 포함). (uid, hour) 색인 범위만 읽는다
-      'SELECT hour, team, amount, odds, payout FROM sponsors WHERE uid = ? AND hour >= ? ORDER BY id', uid, seasonOf(roundAt(now)) * 24).toArray()
+      'SELECT hour, team, amount, odds, payout FROM sponsors WHERE uid = ? AND hour >= ? ORDER BY id', uid, hourAt(seasonStartMs(seasonOf(roundAt(now))))).toArray()
     : [];
   const prev = hourTable(db, cur - 1);
   const winners = hourWinners(prev.pts, prev.wins);

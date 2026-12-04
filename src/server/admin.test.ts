@@ -9,6 +9,8 @@ import { roundStart } from '../sim/schedule';
 import type { Timeline } from '../sim/race';
 import type { BetInput } from '../shared/economy';
 import type { RoundSecret } from '../sim/round';
+import { seasonOf, seasonShift, setSeasonShift } from '../shared/economy';
+import { migrate as remigrate } from './schema';
 
 const odds = { win: Array(22).fill(3), top3: Array(22).fill(1.5) };
 const NOW = roundStart(600) + 1000;
@@ -117,4 +119,20 @@ test('isAdmin: 로그인·만료·uid 가 맞아야, 변수가 비면 아무도 
   expect(isAdmin({ ...a, exp: NOW }, NOW, 'boss')).toBe(false);
   expect(isAdmin({ ...a, uid: null }, NOW, '')).toBe(false);
   expect(isAdmin(a, NOW, '')).toBe(false);
+});
+
+test('리셋하면 그 시각의 정시부터 24시간이 새 시즌이고, 서버를 다시 켜도 유지', () => {
+  const at = roundStart(600) + 23 * 60_000; // 40시 23분 = 11-30 기준 16시 23분
+  try {
+    expect(A.reset(db, '리셋', at)).toBeNull();
+    expect(seasonShift()).toBe(16 * 15);
+    expect(seasonOf(600)).toBe(seasonOf(600 + 359));
+    expect(seasonOf(600 + 360)).toBe(seasonOf(600) + 1);
+    expect(L.readWorld(db, at).closedSeason).toBe(seasonOf(600) - 1);
+    setSeasonShift(0);
+    remigrate(db, at + 1000); // 패독이 다시 켜질 때 meta 에서 읽는다
+    expect(seasonShift()).toBe(16 * 15);
+  } finally {
+    setSeasonShift(0);
+  }
 });

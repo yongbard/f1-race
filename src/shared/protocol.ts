@@ -38,7 +38,7 @@ export interface RoundView {
   race: TimelineSlice | null;
 }
 
-export type StateMsg = { t: 'state'; now: number; cur: RoundView; next: RoundView | null; me: Me | null; notice: string | null };
+export type StateMsg = { t: 'state'; now: number; cur: RoundView; next: RoundView | null; me: Me | null; notice: string | null; shift: number /* 시즌 시작 정시 (회차 수) */ };
 export type Reply = { t: 'reply'; id: number; ok: boolean; code?: BetError | SpendError; data?: unknown };
 export type ServerMsg = StateMsg | Reply;
 

@@ -93,3 +93,30 @@ test('모두 리타이어면 우승자 없음', () => {
   expect(E.roundPoints(r).winner).toBeNull();
   expect(E.payout({ kind: 'win', car: 0, other: null, stake: 100, odds: 2 }, r)).toBe(0);
 });
+
+// 관리자가 시즌을 초기화하면 그 시각의 정시부터 24시간이 한 시즌 (사용자 결정)
+describe('시즌 시작 시각 옮기기', () => {
+  afterEach(() => E.setSeasonShift(0));
+  test('15시에 시작: 15시 첫 경기가 개막전, 다음 날 14:56 경기가 최종전', () => {
+    E.setSeasonShift(15 * 15);
+    expect(E.seasonShift()).toBe(225);
+    expect(E.seasonOf(225)).toBe(0);
+    expect(E.seasonOf(224)).toBe(-1);
+    expect(E.seasonOf(225 + 359)).toBe(0);
+    expect(E.seasonOf(225 + 360)).toBe(1);
+    expect(E.isOpener(225)).toBe(true);
+    expect(E.isOpener(0)).toBe(false);
+    expect(E.isFinal(224)).toBe(true);
+    expect(E.betLimit(224)).toBe(3000);
+    expect(E.seasonStartMs(0)).toBe(roundStart(225));
+    expect(E.seasonStartMs(1)).toBe(Date.parse('2026-12-01T15:00:00+09:00'));
+    expect(E.grantCount(14, 16)).toBe(1); // 15시 = 새 시즌 첫 시간은 초기화가 대신
+    expect(E.grantCount(23, 24)).toBe(1); // 자정은 이제 그냥 한 시간
+  });
+  test('정시 단위로만 옮긴다', () => {
+    E.setSeasonShift(100);
+    expect(E.seasonShift()).toBe(90);
+    E.setSeasonShift(-15);
+    expect(E.seasonShift()).toBe(345);
+  });
+});

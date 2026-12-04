@@ -1,7 +1,7 @@
 // 패독 SQLite 표와 쿼리. 무료 플랜의 하루 읽기 한도 때문에 알람마다 쓰는 쿼리는 표 전체를 읽지 않는다.
 // 표 버전은 meta 의 schema. 1단계(v1)는 meta 없이 rounds 만 있었다. v1 ~ v3 은 4단계 하드 리셋으로 지운다.
 import { roundAt } from '../sim/schedule';
-import { hourAt, seasonOf } from '../shared/economy';
+import { hourAt, seasonOf, setSeasonShift, shiftAt } from '../shared/economy';
 
 /** Cloudflare SqlStorage 와 node:sqlite(시험) 가 같이 맞추는 모양 */
 export interface Db {
@@ -55,10 +55,20 @@ export function resetGame(db: Db, now: number): void {
   db.exec(set, 'schema', 4);
 }
 
+/** 지금 시각의 정시부터 24시간을 새 시즌으로 (관리자 리셋 뒤). 지급·마감 경계도 그 정시로 옮긴다 */
+export function startSeasonNow(db: Db, now: number): void {
+  const set = 'INSERT OR REPLACE INTO meta(k, v) VALUES (?, ?)';
+  setSeasonShift(shiftAt(now));
+  db.exec(set, 'season_shift', shiftAt(now));
+  db.exec(set, 'closed_season', seasonOf(roundAt(now)) - 1);
+  db.exec(set, 'granted_hour', hourAt(now));
+}
+
 export function migrate(db: Db, now: number): void {
   db.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER NOT NULL)');
   const row = db.exec<{ v: number }>("SELECT v FROM meta WHERE k = 'schema'").toArray()[0];
   if ((row?.v ?? 0) < 4) resetGame(db, now);
+  setSeasonShift(db.exec<{ v: number }>("SELECT v FROM meta WHERE k = 'season_shift'").toArray()[0]?.v ?? 0);
 }
 
 // 지금 회차부터

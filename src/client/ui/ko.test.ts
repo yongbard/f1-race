@@ -1,5 +1,6 @@
 import { josa, roundLabel, betPhrase, TYRE_KO } from './ko';
 import { DRIVERS, TEAMS } from '../../sim/grid';
+import { setSeasonShift } from '../../shared/economy';
 
 test('조사는 받침에 맞춰', () => {
   expect(josa('노리스', '이', '가')).toBe('노리스가');
@@ -23,4 +24,14 @@ test('베팅 글은 문장으로', () => {
   expect(betPhrase('win', 0)).toBe('노리스가 1위로 들어온다');
   expect(betPhrase('top3', 4)).toBe('페르스타펜이 3위 안에 든다');
   expect(TYRE_KO).toEqual({ S: '소프트', H: '하드', W: '웨트' });
+});
+
+test('시즌 시작이 옮겨지면 경기 번호도 그 시각부터', () => {
+  setSeasonShift(15 * 15);
+  try {
+    expect(roundLabel(225)).toBe('오늘 1번째 경기');
+    expect(roundLabel(224)).toBe('오늘 360번째 경기');
+  } finally {
+    setSeasonShift(0);
+  }
 });

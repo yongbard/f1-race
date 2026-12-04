@@ -1,4 +1,5 @@
 import { buildState, type RoundRow } from './view';
+import { setSeasonShift } from '../shared/economy';
 import { roundStart } from '../sim/schedule';
 import { makeRound } from '../sim/round';
 import { runRace } from '../sim/race';
@@ -56,4 +57,13 @@ test('로그인 안 한 소켓의 state 에는 me 가 null, 한 소켓에는 me'
   expect(buildState(now, rows, { t: 'sync', have: -1, known: [] }, null).me).toBeNull();
   const me = { name: 'abcd1', money: 900, bets: [], look: { title: null, color: null, flag: null }, owned: [], titles: [], intel: [] };
   expect(buildState(now, rows, { t: 'sync', have: -1, known: [] }, me).me).toEqual(me);
+});
+
+test('상태에 시즌 시작 시각(정시 단위 회차 수)을 실어 보낸다', () => {
+  setSeasonShift(225);
+  try {
+    expect(buildState(roundStart(600) + 1000, rows, { t: 'sync', have: -1, known: [] }).shift).toBe(225);
+  } finally {
+    setSeasonShift(0);
+  }
 });

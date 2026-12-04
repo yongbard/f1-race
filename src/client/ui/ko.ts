@@ -2,7 +2,7 @@
 import { DRIVERS } from '../../sim/grid';
 import type { Tyre } from '../../sim/round';
 import type { BetKind } from '../../shared/economy';
-import { ROUNDS_PER_SEASON } from '../../shared/economy';
+import { ROUNDS_PER_SEASON, seasonShift } from '../../shared/economy';
 
 export const TYRE_KO: Record<Tyre, string> = { S: '소프트', H: '하드', W: '웨트' };
 
@@ -12,7 +12,7 @@ export function josa(word: string, a: string, b: string): string {
   return word + (c >= 0 && c < 11172 && c % 28 !== 0 ? a : b);
 }
 
-export const roundNo = (round: number) => (round % ROUNDS_PER_SEASON) + 1;
+export const roundNo = (round: number) => ((((round - seasonShift()) % ROUNDS_PER_SEASON) + ROUNDS_PER_SEASON) % ROUNDS_PER_SEASON) + 1;
 export const roundLabel = (round: number) => `오늘 ${roundNo(round)}번째 경기`;
 
 export const won = (n: number) => n.toLocaleString('ko-KR');

@@ -54,6 +54,7 @@ ws.addEventListener('open', async () => {
     show(after);
     check(after.me!.money === before - 100 && after.me!.bets.some((x) => x.round === next.round && x.car === fav), '돈 100 빠지고 내 베팅에 보임');
     check('notice' in after, `상태에 공지 칸 (${JSON.stringify(after.notice)})`);
+    check(typeof after.shift === 'number', `상태에 시즌 시작 정시 (${after.shift} 회차)`);
     // 4단계: 출발 전 취소 → 돈이 돌아온다 (다시 걸어 둔다)
     const mineBet = after.me!.bets.find((x) => x.round === next.round && x.car === fav)!;
     const cx = await ask({ t: 'cancel', bet: mineBet.id });
