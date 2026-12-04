@@ -66,3 +66,16 @@ test('정보 가격은 그 회차 베팅 한도에 비례 (최종전 10배)', ()
   expect(S.intelPrice('form', 990)).toBe(S.INTEL_PRICE.form * 10);
   expect(S.intelPrice('weather', 990 + 1008)).toBe(S.INTEL_PRICE.weather * 10);
 });
+
+test('hourWinners: 우승 수 1위 하나, 같으면 점수, 그래도 같으면 모두', () => {
+  const z = Array(11).fill(0);
+  const pts = z.slice(); pts[3] = 40; pts[0] = 60;
+  const w = z.slice(); w[3] = 3; w[0] = 2;
+  expect(S.hourWinners(pts, w)).toEqual([3]); // 점수는 0번이 많아도 우승 수로
+  const w2 = z.slice(); w2[3] = 2; w2[0] = 2;
+  expect(S.hourWinners(pts, w2)).toEqual([0]);
+  const tie = z.slice(); tie[2] = 30; tie[5] = 30;
+  const w3 = z.slice(); w3[2] = 1; w3[5] = 1;
+  expect(S.hourWinners(tie, w3)).toEqual([2, 5]);
+  expect(S.hourWinners(z, z)).toEqual([]); // 경기가 없던 시간
+});

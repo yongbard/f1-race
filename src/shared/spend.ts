@@ -73,3 +73,13 @@ export function titleText(key: string): string | null {
   const m = /^main:(0|[1-9]\d?)$/.exec(key);
   return m && Number(m[1]) < TEAMS.length ? `${TEAMS[Number(m[1])].name} 메인 스폰서` : null;
 }
+
+/** 1시간 팀 1위: 그 시간 우승을 가장 많이 한 팀, 같으면 점수, 그래도 같으면 모두. 점수가 모두 0(경기가 없던 시간)이면 없음
+ *  (점수 합으로 정하면 15경기 합이라 강팀이 너무 자주 1위다: 측정 docs 와 HISTORY 2026-12-04) */
+export function hourWinners(pts: number[], wins: number[]): number[] {
+  if (Math.max(...pts) <= 0) return [];
+  const w = Math.max(...wins);
+  const a = wins.map((_, t) => t).filter((t) => wins[t] === w);
+  const top = Math.max(...a.map((t) => pts[t]));
+  return a.filter((t) => pts[t] === top);
+}

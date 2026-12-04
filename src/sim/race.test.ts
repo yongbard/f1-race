@@ -77,8 +77,9 @@ test('이변과 볼거리 (2000판)', () => {
     ret += tl.retires.length;
     passes += countPasses(tl);
   }
-  expect(Math.max(...wins) / 2000).toBeGreaterThan(0.2);
-  expect(Math.max(...wins) / 2000).toBeLessThan(0.5);
+  // 격차 목표 (설계 4단계 2절): 최강팀 20% 이하, 최약팀 2% 이상
+  expect(Math.max(...wins) / 2000).toBeLessThanOrEqual(0.2);
+  expect(Math.min(...wins) / 2000).toBeGreaterThanOrEqual(0.02);
   expect(ret / 2000).toBeGreaterThan(0.15);
   expect(ret / 2000).toBeLessThan(0.8);
   expect(passes / 2000).toBeGreaterThanOrEqual(3);

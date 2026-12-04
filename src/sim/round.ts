@@ -1,7 +1,7 @@
 // 회차 준비: 날씨, 코스, 숨은 값(컨디션, 날씨 변화 확률, 팀 타이어 계획), 예선 → 출발 순서.
 import { makeRng, type Rng } from './rng';
 import { makeTrack, SEGS, type Track } from './track';
-import { DRIVERS, TEAMS } from './grid';
+import { DRIVERS, SPREAD, TEAMS } from './grid';
 
 export type Weather = 'sun' | 'cloud' | 'rain';
 export type Tyre = 'S' | 'H' | 'W';
@@ -36,11 +36,11 @@ const BASE_SEG = 4.0; // 한 바퀴(8구간) 약 35초
 // 구간 한 칸 기준 시간(초). race.ts 와 예선이 같이 쓴다.
 export function paceOf(car: number, c: PaceCtx): number {
   const d = DRIVERS[car], t = TEAMS[d.team];
-  const carf = 0.07 * (t.power - 0.8) * c.straight + 0.07 * (t.grip - 0.8) * (1 - c.straight);
-  const drv = 0.06 * (d.pace - 0.85);
+  const carf = SPREAD * (0.07 * (t.power - 0.8) * c.straight + 0.07 * (t.grip - 0.8) * (1 - c.straight));
+  const drv = SPREAD * 0.06 * (d.pace - 0.85);
   let time = BASE_SEG * (1 - carf - drv - c.boost[d.team]);
-  time *= 1 + c.wetness * (0.08 + 0.06 * (1 - d.wet));
-  const care = 1.3 - d.tyre;
+  time *= 1 + c.wetness * (0.08 + SPREAD * 0.06 * (1 - d.wet));
+  const care = 0.5 + SPREAD * (0.8 - d.tyre); // 타이어 0.8 = 보통 (0.5)
   // 3바퀴에서도 고를 게 있게 빨리 닳는다: 소프트는 2바퀴 타면 하드보다 느리다 (race.test 의 세 계획 비교)
   if (c.tyre === 'S') time += -0.05 + 0.365 * care * c.tyreAge + c.wetness * 0.9;
   else if (c.tyre === 'H') time += 0.05 + 0.165 * care * c.tyreAge + c.wetness * 0.9;

@@ -21,6 +21,10 @@ export interface Driver {
   stability: number;
 }
 
+// 팀·드라이버 능력 차이를 이 비율로 줄여 쓴다 (1 = 그대로). 측정: npm run spread -- 1500 (2026-12-04)
+// 0.17: 경기 우승 맥라렌 15.2% ~ 캐딜락 5.6%, 1시간 1위(우승 수) 맥라렌 28.1% ~ 알핀 1.1%. 1 이면 36.9%, 92.5%
+export const SPREAD = 0.17;
+
 // 팀 후원 효과의 최대값 (구간 시간 비율로 줄여 줌)
 export const BOOST_MAX = 0.01;
 
